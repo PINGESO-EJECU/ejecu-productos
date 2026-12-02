@@ -126,6 +126,10 @@ Si venías del contrato anterior, estos cambios rompen clientes viejos:
 | `tipo_impuesto` obligatorio | `enum`: `IVA` o `EXENTO` |
 | Filtro nuevo | `departamento_id` en el listado de productos |
 
+Los ids de categorías salen de `GET /api/categorias`; enviar uno que no exista
+responde `422` al crear o actualizar, con el índice del elemento inválido en
+`errors[].location`.
+
 `sku` y `departamento_id` son inmutables: enviarlos en `POST` o `PATCH` devuelve
 `422 unexpected property`.
 

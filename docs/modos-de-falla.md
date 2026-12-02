@@ -11,7 +11,7 @@ implementa en el Hito 2.
 |---|---|---|---|
 | Secuencial de SKU duplicado (concurrente) | Service + secuencia en la misma transacción + `UNIQUE(sku)` | Reintento interno; si se agota, `409` | Dos `POST` simultáneos al mismo departamento: SKU distintos |
 | `departamento_id` inexistente | Service + FK de `productos` | `422` | `POST` con un UUID válido pero inexistente |
-| `categoria_ids` con UUID inexistente | Service + FK de la tabla puente | `422` | `POST` con un UUID válido pero inexistente |
+| `categoria_ids` con UUID inexistente | Handler (catálogo de `GET /api/categorias`) + FK de la tabla puente | `422` | `POST` con un UUID válido pero inexistente |
 | `categoria_ids` vacío | Contrato Huma (`minItems:"1"`) | `422` | `POST` con `categoria_ids: []` |
 | `categoria_ids` con duplicados | Contrato Huma (`uniqueItems:"true"`) + PK de la tabla puente | `422` | `POST` con el mismo UUID dos veces |
 | `costo_unitario` negativo o decimal | Contrato Huma (`int64`, `minimum:"0"`) + `CHECK` | `422` | `POST` con `-1` y con `1.5` |
@@ -66,12 +66,15 @@ existir.
 existe.
 
 **Cómo se previene.**
-- El service verifica cada `categoria_id` contra la fuente de categorías.
-- La tabla puente `producto_categorias(producto_id, categoria_id)` tiene FK.
+- En el Hito 1 el handler valida cada `categoria_id` contra el catálogo simulado
+  publicado en `GET /api/categorias` y responde `422` con un detalle por índice.
+- En el Hito 2 lo verifica el service y lo garantiza la FK de
+  `producto_categorias(producto_id, categoria_id)`.
 
 **Cómo se verifica en e2e.**
 - `POST` con un UUID aleatorio bien formado → `422` con detalle en
-  `body.categoria_ids`.
+  `body.categoria_ids[0]`.
+- `PATCH` con un `categoria_ids` que incluya un id inexistente → `422`.
 - Si la validación es contra otro servicio, agregar el caso con ese servicio
   caído y verificar que la escritura no se confirme.
 

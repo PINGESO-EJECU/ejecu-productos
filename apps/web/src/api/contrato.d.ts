@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista las categorías disponibles
+         * @description Devuelve el catálogo de categorías con el id que se envía en categoria_ids y su nombre visible.
+         */
+        get: operations["listar-categorias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/departamentos": {
         parameters: {
             query?: never;
@@ -122,6 +142,19 @@ export interface components {
              */
             tipo_impuesto?: "IVA" | "EXENTO";
         };
+        Categoria: {
+            /**
+             * Format: uuid
+             * @description Identificador UUID de la categoría.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            readonly id: string;
+            /**
+             * @description Nombre visible de la categoría.
+             * @example Cafetería
+             */
+            nombre: string;
+        };
         CrearProductoBody: {
             /**
              * Format: uri
@@ -235,6 +268,22 @@ export interface components {
              * @example https://example.com/errors/example
              */
             type: string;
+        };
+        ListarCategoriasBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListarCategoriasBody.json
+             */
+            readonly $schema?: string;
+            /** @description Categorías disponibles. */
+            categorias: components["schemas"]["Categoria"][];
+            /**
+             * Format: int64
+             * @description Cantidad de categorías.
+             * @example 2
+             */
+            total: number;
         };
         ListarDepartamentosBody: {
             /**
@@ -352,6 +401,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "listar-categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarCategoriasBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "listar-departamentos": {
         parameters: {
             query?: never;
