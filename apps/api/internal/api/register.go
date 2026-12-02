@@ -37,6 +37,15 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 	}, manejadores.listarDepartamentos)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "listar-categorias",
+		Method:      http.MethodGet,
+		Path:        "/api/categorias",
+		Summary:     "Lista las categorías disponibles",
+		Description: "Devuelve el catálogo de categorías con el id que se envía en categoria_ids y su nombre visible.",
+		Tags:        []string{"categorias"},
+	}, manejadores.listarCategorias)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "obtener-producto",
 		Method:      http.MethodGet,
 		Path:        "/api/productos/{id}",

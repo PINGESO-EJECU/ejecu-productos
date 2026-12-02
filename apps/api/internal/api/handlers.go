@@ -82,6 +82,10 @@ func (m *ManejadoresProductos) crear(_ context.Context, input *CrearProductoInpu
 		return nil, huma.Error422UnprocessableEntity("El departamento indicado no existe.")
 	}
 
+	if err := validarCategorias(input.Body.CategoriaIDs); err != nil {
+		return nil, err
+	}
+
 	ahora := time.Now().UTC()
 	producto := &Producto{
 		ID:             nuevoUUID(),
@@ -161,6 +165,12 @@ func (m *ManejadoresProductos) actualizar(_ context.Context, input *ActualizarPr
 	p, ok := m.productos[input.ID]
 	if !ok || !p.Activo {
 		return nil, huma.Error404NotFound("Producto no encontrado.")
+	}
+
+	if input.Body.CategoriaIDs != nil {
+		if err := validarCategorias(*input.Body.CategoriaIDs); err != nil {
+			return nil, err
+		}
 	}
 
 	if input.Body.Nombre != nil {

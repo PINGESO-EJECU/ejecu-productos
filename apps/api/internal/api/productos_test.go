@@ -130,6 +130,40 @@ func TestProductos(t *testing.T) {
 		}
 	})
 
+	t.Run("catalogo de categorias", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodGet, "/api/categorias", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var body ListarCategoriasBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if body.Total != 2 || len(body.Categorias) != 2 {
+			t.Fatalf("esperaba 2 categorías, obtuve %d", body.Total)
+		}
+		primera := body.Categorias[0]
+		if primera.ID != categoriaBebidas || primera.Nombre != "Cafetería" {
+			t.Fatalf("categoría inesperada: %+v", primera)
+		}
+	})
+
+	t.Run("categoria inexistente al crear", func(t *testing.T) {
+		cuerpo := `{"departamento_id":"` + departamentoBebidas + `","nombre":"Sin categoria","categoria_ids":["00000000-0000-4000-8000-000000000000"],"costo_unitario":1000,"tipo_impuesto":"IVA","permite_venta":true}`
+		rec := ejecutar(t, mux, http.MethodPost, "/api/productos", cuerpo)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("esperaba 422, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("categoria inexistente al actualizar", func(t *testing.T) {
+		cuerpo := `{"categoria_ids":["00000000-0000-4000-8000-000000000000"]}`
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/productos/"+creado.ID, cuerpo)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("esperaba 422, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("obtener", func(t *testing.T) {
 		rec := ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID, "")
 		if rec.Code != http.StatusOK {
