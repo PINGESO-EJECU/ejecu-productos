@@ -84,10 +84,15 @@ objetos anidados con nombre y descripción.
 | Objetos de categoría anidados | Acopla el contrato a datos de otro servicio |
 
 **Hito 2.** Tabla puente `producto_categorias(producto_id, categoria_id)` con PK
-compuesta y FKs.
+compuesta y FKs, más una tabla `categorias(id, nombre)` en este mismo servicio.
 
-**Abierto.** Si el equipo quiso decir "lista de nombres o códigos" en vez de ids,
-es un cambio de contrato y hay que decidirlo antes de habilitar `oasdiff`.
+**Dato propio.** Las categorías son de este servicio: el catálogo se publica en
+`GET /api/categorias` (`id`, `nombre`) y un `categoria_ids` con un UUID que no
+existe responde `422` al crear o actualizar. Los consumidores obtienen los ids de
+ese endpoint, no los inventan.
+
+**Cerrado con `oasdiff` activo.** Interpretar la lista como nombres o códigos en
+vez de ids sería un cambio incompatible: si se necesita, va en `/api/v2`.
 
 ## 7. Una instancia por cliente
 
@@ -101,14 +106,12 @@ más.
 
 ## Preguntas abiertas para el equipo
 
-1. ¿La categoría es un dato propio de este servicio o vive en otro? Si vive en
-   otro, ¿se valida por API en cada escritura o con copia local?
-2. ¿Qué pasa si se elimina una categoría con productos asociados? Se propone
+1. ¿Qué pasa si se elimina una categoría con productos asociados? Se propone
    `ON DELETE RESTRICT` y baja lógica de categorías.
-3. ¿Se pone un máximo de categorías por producto? Hoy no hay `maxItems`; se puede
+2. ¿Se pone un máximo de categorías por producto? Hoy no hay `maxItems`; se puede
    agregar después sin romper compatibilidad.
-4. ¿La respuesta debe incluir los nombres de las categorías o solo los UUID?
-   Hoy solo UUID, para no acoplar el contrato.
-5. ¿El código del departamento viene de una tabla local o de otro servicio?
+3. ¿La respuesta debe incluir los nombres de las categorías o solo los UUID?
+   Hoy solo UUID en el producto y un catálogo aparte en `GET /api/categorias`.
+4. ¿El código del departamento viene de una tabla local o de otro servicio?
 
 Ver también [`modos-de-falla.md`](./modos-de-falla.md).
