@@ -109,10 +109,16 @@ export const handlers = [
     const actual = productos[i]
     if (!actual) return problema(404, "Not Found", "El producto no existe.")
     const cambios = (await request.json()) as ActualizarProducto
+    // `null` se trata como campo ausente, igual que la API: el precio no se borra.
+    const limpios = Object.fromEntries(
+      Object.entries(cambios).filter(
+        ([, valor]) => valor !== null && valor !== undefined,
+      ),
+    ) as Partial<Producto>
     // El SKU y el departamento son inmutables: el contrato no los acepta aquí.
     const actualizado: Producto = {
       ...actual,
-      ...cambios,
+      ...limpios,
       actualizado_en: new Date().toISOString(),
     }
     if (
