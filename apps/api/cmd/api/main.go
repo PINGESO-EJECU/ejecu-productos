@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	apiinternal "github.com/emiliopobleteleiva/ejecu-productos/apps/api/internal/api"
+	apiinternal "github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/api"
 )
 
 var version = "dev"

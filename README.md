@@ -32,7 +32,7 @@ PR y en cada push a `main`. Los tres jobs son checks requeridos en `main`.
 | `imagen` | build de la imagen, Trivy image y Dockle |
 
 - Ejecuciones del pipeline:
-  [GitHub Actions](https://github.com/emiliopobleteleiva/ejecu-productos/actions/workflows/ci.yml)
+  [GitHub Actions](https://github.com/PINGESO-EJECU/ejecu-productos/actions/workflows/ci.yml)
 - Análisis de código:
   [SonarCloud](https://sonarcloud.io/dashboard?id=emiliopobleteleiva_ejecu-productos)
 

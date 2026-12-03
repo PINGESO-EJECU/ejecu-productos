@@ -1,4 +1,4 @@
-module github.com/emiliopobleteleiva/ejecu-productos/apps/api
+module github.com/PINGESO-EJECU/ejecu-productos/apps/api
 
 go 1.26.0
 
