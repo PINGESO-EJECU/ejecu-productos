@@ -18,6 +18,7 @@ function cuerpoCreacion(departamentoId: string, nombre: string) {
     nombre,
     categoria_ids: ["5b0c7e1a-1f2d-4c3b-8a9e-6d7f8a9b0c01"],
     costo_unitario: 1000,
+    precio_venta: 1500,
     tipo_impuesto: "IVA",
     permite_venta: true,
   })
@@ -63,6 +64,26 @@ describe("mocks del contrato v1", () => {
     expect(respuesta.headers.get("content-type")).toContain("application/problem+json")
     const problema = (await respuesta.json()) as { detail: string }
     expect(problema.detail).toContain("departamento")
+  })
+
+  it("rechaza un producto a la venta sin precio", async () => {
+    const primero = departamentos[0]
+    expect(primero).toBeDefined()
+
+    const respuesta = await fetch(`${base}/productos`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        departamento_id: primero!.id,
+        nombre: "Sin precio",
+        categoria_ids: ["5b0c7e1a-1f2d-4c3b-8a9e-6d7f8a9b0c01"],
+        costo_unitario: 1000,
+        tipo_impuesto: "IVA",
+        permite_venta: true,
+      }),
+    })
+
+    expect(respuesta.status).toBe(422)
   })
 
   it("crea un producto con SKU autogenerado a partir del departamento", async () => {

@@ -68,6 +68,16 @@ export const handlers = [
     if (!departamento) {
       return problema(422, "Unprocessable Entity", "El departamento no existe.")
     }
+    if (
+      datos.permite_venta &&
+      (datos.precio_venta === undefined || datos.precio_venta <= 0)
+    ) {
+      return problema(
+        422,
+        "Unprocessable Entity",
+        "Un producto a la venta necesita precio de venta.",
+      )
+    }
     const ahora = new Date().toISOString()
     const nuevo: Producto = {
       id: crypto.randomUUID(),
@@ -77,6 +87,7 @@ export const handlers = [
       descripcion: datos.descripcion,
       categoria_ids: datos.categoria_ids,
       costo_unitario: datos.costo_unitario,
+      precio_venta: datos.precio_venta ?? null,
       tipo_impuesto: datos.tipo_impuesto,
       permite_venta: datos.permite_venta,
       activo: true,
@@ -103,6 +114,16 @@ export const handlers = [
       ...actual,
       ...cambios,
       actualizado_en: new Date().toISOString(),
+    }
+    if (
+      actualizado.permite_venta &&
+      (actualizado.precio_venta == null || actualizado.precio_venta <= 0)
+    ) {
+      return problema(
+        422,
+        "Unprocessable Entity",
+        "Un producto a la venta necesita precio de venta.",
+      )
     }
     productos[i] = actualizado
     return HttpResponse.json(actualizado)

@@ -11,8 +11,8 @@ goose y la lógica real quedan para el Hito 2.
 - CRUD de productos con datos en memoria.
 - SKU autogenerado e inmutable por departamento (`BEB-000001`): el cliente no lo
   envía y no se puede cambiar.
-- `costo_unitario` `int64` en pesos con IVA incluido y `tipo_impuesto` (`IVA` o
-  `EXENTO`).
+- `costo_unitario` y `precio_venta` `int64` en pesos con IVA incluido, y
+  `tipo_impuesto` (`IVA` o `EXENTO`).
 - Categorización múltiple con `categoria_ids []string` y flag `permite_venta`.
 - Contrato OpenAPI generado desde los structs de Huma.
 - Levanta con `docker compose up -d --build` (API + PostgreSQL).

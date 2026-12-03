@@ -21,6 +21,7 @@ type Producto struct {
 	Descripcion    string    `json:"descripcion,omitempty" maxLength:"1000" doc:"Descripción libre del producto." example:"Café tostado de origen."`
 	CategoriaIDs   []string  `json:"categoria_ids" nullable:"false" minItems:"1" uniqueItems:"true" doc:"Identificadores UUID de las categorías a las que pertenece el producto." example:"7c9e6679-7425-40de-944b-e07fc1f90ae7,16fd2706-8baf-433b-82eb-8c7fada847da"`
 	CostoUnitario  int64     `json:"costo_unitario" minimum:"0" doc:"Costo unitario en pesos chilenos, entero, IVA incluido." example:"12990"`
+	PrecioVenta    *int64    `json:"precio_venta" nullable:"true" minimum:"0" doc:"Precio de venta en pesos chilenos, entero, IVA incluido. Es null si el producto no tiene precio; un producto a la venta siempre lo tiene." example:"15990"`
 	TipoImpuesto   string    `json:"tipo_impuesto" enum:"IVA,EXENTO" doc:"Tratamiento tributario del producto." example:"IVA"`
 	PermiteVenta   bool      `json:"permite_venta" doc:"Indica si el producto puede venderse." example:"true"`
 	Activo         bool      `json:"activo" readOnly:"true" doc:"Indica si el producto está activo." example:"true"`
@@ -45,6 +46,7 @@ type CrearProductoBody struct {
 	Descripcion    string   `json:"descripcion,omitempty" maxLength:"1000" doc:"Descripción libre del producto." example:"Café tostado de origen."`
 	CategoriaIDs   []string `json:"categoria_ids" required:"true" nullable:"false" minItems:"1" uniqueItems:"true" doc:"Identificadores UUID de las categorías. Debe incluir al menos una." example:"7c9e6679-7425-40de-944b-e07fc1f90ae7,16fd2706-8baf-433b-82eb-8c7fada847da"`
 	CostoUnitario  int64    `json:"costo_unitario" required:"true" minimum:"0" doc:"Costo unitario en pesos chilenos, entero, IVA incluido." example:"12990"`
+	PrecioVenta    *int64   `json:"precio_venta,omitempty" minimum:"0" doc:"Precio de venta en pesos chilenos, entero, IVA incluido. Obligatorio si permite_venta es true." example:"15990"`
 	TipoImpuesto   string   `json:"tipo_impuesto" required:"true" enum:"IVA,EXENTO" doc:"Tratamiento tributario del producto." example:"IVA"`
 	PermiteVenta   bool     `json:"permite_venta" required:"true" doc:"Indica si el producto puede venderse." example:"true"`
 }
@@ -101,6 +103,7 @@ type ActualizarProductoBody struct {
 	Descripcion   *string   `json:"descripcion,omitempty" maxLength:"1000" doc:"Nueva descripción libre del producto." example:"Café tostado de origen."`
 	CategoriaIDs  *[]string `json:"categoria_ids,omitempty" nullable:"false" minItems:"1" uniqueItems:"true" doc:"Nuevos identificadores UUID de categorías. Si se envía, debe incluir al menos una." example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
 	CostoUnitario *int64    `json:"costo_unitario,omitempty" minimum:"0" doc:"Nuevo costo unitario en pesos chilenos, entero, IVA incluido." example:"12990"`
+	PrecioVenta   *int64    `json:"precio_venta,omitempty" minimum:"0" doc:"Nuevo precio de venta en pesos chilenos, entero, IVA incluido. Si el producto queda a la venta, debe ser mayor que cero." example:"15990"`
 	TipoImpuesto  *string   `json:"tipo_impuesto,omitempty" enum:"IVA,EXENTO" doc:"Nuevo tratamiento tributario del producto." example:"IVA"`
 	PermiteVenta  *bool     `json:"permite_venta,omitempty" doc:"Nuevo valor del flag de venta." example:"true"`
 }

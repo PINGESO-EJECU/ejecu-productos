@@ -104,6 +104,48 @@ instancia con su propia base PostgreSQL. Por eso el contrato **no** incluye
 derivados del JWT y una revisión de permisos: es un contrato nuevo, no un campo
 más.
 
+## 8. Precio de venta
+
+**Decisión.** `precio_venta` es un campo **editable** del producto, `int64` en
+pesos chilenos con IVA incluido, independiente de `costo_unitario`. El costo es
+informativo (márgenes, informes); el precio es lo que se cobra.
+
+**Invariante.** Un producto a la venta necesita precio:
+
+| `permite_venta` | `precio_venta` | ¿Válido? |
+|---|---|---|
+| `false` | ausente / `null` | sí: borrador |
+| `false` | con valor | sí |
+| `true` | mayor que cero | sí |
+| `true` | ausente / `null` / `0` | **no**: `422` |
+
+En el `PATCH` la invariante se valida sobre el **estado final**, no solo sobre el
+body: `{ "permite_venta": true }` falla si el producto no tiene precio.
+
+**No hay default al costo.** Si falta el precio, la creación a la venta falla con
+`422`. Nunca se asume `precio_venta = costo_unitario`: dejaría productos
+vendibles a margen cero sin que nadie lo note.
+
+**El precio no se borra.** Se define y se puede cambiar; para dejar de vender se
+pone `permite_venta=false`. Quitar el precio exigiría distinguir "no enviado" de
+"enviado `null`" y no aporta nada al Hito 2. Un `PATCH` con
+`"precio_venta": null` se interpreta como campo ausente: el precio no cambia.
+
+**Sin regla `precio >= costo`.** Las ofertas y liquidaciones pueden vender bajo el
+costo. El margen se muestra, no se impone.
+
+**Contrato.** En el request es opcional; en la respuesta es obligatorio y
+`nullable`. Agregarlo así es compatible para `oasdiff`; hacerlo obligatorio en el
+body sería un cambio incompatible.
+
+**Hito 2.** `precio_venta bigint NULL CHECK (precio_venta IS NULL OR precio_venta >= 0)`,
+más la invariante en el service (un producto a la venta no puede quedar sin
+precio).
+
+**Consumidores.** Antes de vender, revisar `permite_venta`; si es `true`,
+`precio_venta` está garantizado. Guardar el precio aplicado en la línea de venta
+(snapshot).
+
 ## Preguntas abiertas para el equipo
 
 1. ¿Qué pasa si se elimina una categoría con productos asociados? Se propone
