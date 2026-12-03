@@ -18,7 +18,8 @@ goose y la lógica real quedan para el Hito 2.
 - Levanta con `docker compose up -d --build` (API + PostgreSQL).
 - Hooks locales de formato, `go vet` y Gitleaks con `lefthook install`.
 - Sin autenticación todavía; los permisos quedan anotados como `TODO`.
-- Sin migraciones, sqlc ni conexión a PostgreSQL.
+- Sin migraciones, sqlc ni conexión a PostgreSQL todavía: el service ya tiene
+  las reglas y el store funciona en memoria.
 
 ## Pipeline de CI
 
@@ -58,9 +59,9 @@ cambia el comportamiento del servicio.
 apps/api/
 ├── cmd/api/                  # arranque del servidor
 ├── cmd/codegen/              # genera contracts/openapi.yaml
-├── internal/api/             # structs Huma, registro y handlers simulados
-├── internal/service/         # TODO Hito 2: reglas de negocio
-├── internal/store/           # TODO Hito 2: PostgreSQL
+├── internal/api/             # structs Huma, registro y handlers sobre el servicio
+├── internal/service/         # reglas de negocio sobre el store
+├── internal/store/           # interfaz y store en memoria; PostgreSQL pendiente
 └── go.mod
 contracts/openapi.yaml        # generado, no editar a mano
 docker-compose.yaml           # postgres + backend para desarrollo
