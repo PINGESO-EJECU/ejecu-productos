@@ -14,8 +14,8 @@ import (
 	"os"
 	"path/filepath"
 
+	apiinternal "github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/api"
 	humaapi "github.com/danielgtaylor/huma/v2/yaml"
-	apiinternal "github.com/emiliopobleteleiva/ejecu-productos/apps/api/internal/api"
 )
 
 func main() {
