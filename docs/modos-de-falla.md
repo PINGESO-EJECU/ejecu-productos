@@ -15,6 +15,8 @@ implementa en el Hito 2.
 | `categoria_ids` vacío | Contrato Huma (`minItems:"1"`) | `422` | `POST` con `categoria_ids: []` |
 | `categoria_ids` con duplicados | Contrato Huma (`uniqueItems:"true"`) + PK de la tabla puente | `422` | `POST` con el mismo UUID dos veces |
 | `costo_unitario` negativo o decimal | Contrato Huma (`int64`, `minimum:"0"`) + `CHECK` | `422` | `POST` con `-1` y con `1.5` |
+| `precio_venta` negativo | Contrato Huma (`int64`, `minimum:"0"`) + `CHECK` | `422` | `POST` con `precio_venta: -1` |
+| Producto a la venta sin precio | Service (invariante `permite_venta ⇒ precio > 0`) | `422` | `POST`/`PATCH` con `permite_venta: true` y sin precio |
 | `tipo_impuesto` inválido | Contrato Huma (`enum`) + `CHECK` | `422` | `POST` con `"OTRO"` |
 | Intento de fijar o cambiar el SKU | Contrato Huma (`sku` fuera de los cuerpos) | `422` `unexpected property` | `POST` y `PATCH` con `sku` |
 | Vender con `permite_venta=false` | Service del flujo de venta | `409` o `422` | Cuando exista el endpoint de venta |
@@ -98,16 +100,17 @@ compuesta de la tabla puente.
 Hito 2, insertar dos veces la relación directo en la base y confirmar que la PK
 falla.
 
-## 6. `costo_unitario` negativo o decimal
+## 6. `costo_unitario` o `precio_venta` negativos o decimales
 
 **Por qué pasa.** El cliente envía un número negativo o con decimales.
 
-**Cómo se previene.** Contrato: `int64` y `minimum:"0"`. Un decimal no entra en
-`int64`, así que Huma responde `422`. En la base,
-`CHECK (costo_unitario >= 0)`.
+**Cómo se previene.** Contrato: `int64` y `minimum:"0"` en ambos campos. Un
+decimal no entra en `int64`, así que Huma responde `422`. En la base,
+`CHECK (costo_unitario >= 0)` y `CHECK (precio_venta >= 0)`.
 
 **Cómo se verifica en e2e.** `POST` con `-1` → `422`; `POST` con `1.5` → `422`;
-romper el `CHECK` y confirmar que el e2e de persistencia falla.
+lo mismo con `precio_venta`; romper los `CHECK` y confirmar que el e2e de
+persistencia falla.
 
 ## 7. `tipo_impuesto` inválido
 
@@ -148,6 +151,26 @@ de confirmar.
 **Cómo se verifica en e2e.** Cuando exista el endpoint de venta: intentar vender
 un producto con `permite_venta=false` y esperar `409` o `422`, sin cambios de
 estado.
+
+## 10. Producto a la venta sin precio
+
+**Por qué pasa.** El cliente envía `permite_venta: true` sin `precio_venta`, o
+intenta habilitar la venta por `PATCH` de un producto que nunca tuvo precio.
+
+**Cómo se previene.**
+- El handler (y el service en el Hito 2) aplica la invariante: si
+  `permite_venta` es `true`, `precio_venta` debe existir y ser mayor que cero.
+- En el `PATCH` se evalúa sobre el **estado final**: se aplican los cambios a una
+  copia y recién ahí se valida.
+- No hay default al costo: sin precio no se puede vender.
+
+**Cómo se verifica en e2e.**
+- `POST` con `permite_venta: true` y sin `precio_venta` → `422` con
+  `body.precio_venta`.
+- `POST` con `precio_venta: 0` y `permite_venta: true` → `422`.
+- Crear con `permite_venta: false` y sin precio → `201` con `precio_venta: null`.
+- `PATCH { "permite_venta": true }` sobre un producto sin precio → `422`.
+- `PATCH { "precio_venta": 1500, "permite_venta": true }` → `200`.
 
 ## Esquema previsto para el Hito 2
 

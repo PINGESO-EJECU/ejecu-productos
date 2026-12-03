@@ -136,6 +136,12 @@ export interface components {
              */
             permite_venta?: boolean;
             /**
+             * Format: int64
+             * @description Nuevo precio de venta en pesos chilenos, entero, IVA incluido. Si el producto queda a la venta, debe ser mayor que cero.
+             * @example 15990
+             */
+            precio_venta?: number;
+            /**
              * @description Nuevo tratamiento tributario del producto.
              * @example IVA
              * @enum {string}
@@ -197,6 +203,12 @@ export interface components {
              * @example true
              */
             permite_venta: boolean;
+            /**
+             * Format: int64
+             * @description Precio de venta en pesos chilenos, entero, IVA incluido. Obligatorio si permite_venta es true.
+             * @example 15990
+             */
+            precio_venta?: number;
             /**
              * @description Tratamiento tributario del producto.
              * @example IVA
@@ -380,6 +392,12 @@ export interface components {
              * @example true
              */
             permite_venta: boolean;
+            /**
+             * Format: int64
+             * @description Precio de venta en pesos chilenos, entero, IVA incluido. Es null si el producto no tiene precio; un producto a la venta siempre lo tiene.
+             * @example 15990
+             */
+            precio_venta: number | null;
             /**
              * @description SKU autogenerado a partir del departamento. Es inmutable.
              * @example BEB-000001

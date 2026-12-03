@@ -34,6 +34,7 @@ func NuevosManejadoresProductos() *ManejadoresProductos {
 			Descripcion:    "Café tostado de origen.",
 			CategoriaIDs:   []string{"7c9e6679-7425-40de-944b-e07fc1f90ae7"},
 			CostoUnitario:  12990,
+			PrecioVenta:    punteroInt64(15990),
 			TipoImpuesto:   "IVA",
 			PermiteVenta:   true,
 			Activo:         true,
@@ -48,6 +49,7 @@ func NuevosManejadoresProductos() *ManejadoresProductos {
 			Descripcion:    "Taza de 350 ml.",
 			CategoriaIDs:   []string{"16fd2706-8baf-433b-82eb-8c7fada847da"},
 			CostoUnitario:  4990,
+			PrecioVenta:    punteroInt64(6990),
 			TipoImpuesto:   "IVA",
 			PermiteVenta:   false,
 			Activo:         true,
@@ -86,6 +88,10 @@ func (m *ManejadoresProductos) crear(_ context.Context, input *CrearProductoInpu
 		return nil, err
 	}
 
+	if err := validarPrecioDeVenta(input.Body.PermiteVenta, input.Body.PrecioVenta); err != nil {
+		return nil, err
+	}
+
 	ahora := time.Now().UTC()
 	producto := &Producto{
 		ID:             nuevoUUID(),
@@ -95,6 +101,7 @@ func (m *ManejadoresProductos) crear(_ context.Context, input *CrearProductoInpu
 		Descripcion:    input.Body.Descripcion,
 		CategoriaIDs:   append([]string(nil), input.Body.CategoriaIDs...),
 		CostoUnitario:  input.Body.CostoUnitario,
+		PrecioVenta:    input.Body.PrecioVenta,
 		TipoImpuesto:   input.Body.TipoImpuesto,
 		PermiteVenta:   input.Body.PermiteVenta,
 		Activo:         true,
@@ -173,6 +180,20 @@ func (m *ManejadoresProductos) actualizar(_ context.Context, input *ActualizarPr
 		}
 	}
 
+	// La invariante se valida sobre el estado final, no sobre el body: un PATCH
+	// que solo enciende permite_venta tambien tiene que fallar si no hay precio.
+	precioFinal := p.PrecioVenta
+	if input.Body.PrecioVenta != nil {
+		precioFinal = input.Body.PrecioVenta
+	}
+	permiteVentaFinal := p.PermiteVenta
+	if input.Body.PermiteVenta != nil {
+		permiteVentaFinal = *input.Body.PermiteVenta
+	}
+	if err := validarPrecioDeVenta(permiteVentaFinal, precioFinal); err != nil {
+		return nil, err
+	}
+
 	if input.Body.Nombre != nil {
 		p.Nombre = *input.Body.Nombre
 	}
@@ -184,6 +205,10 @@ func (m *ManejadoresProductos) actualizar(_ context.Context, input *ActualizarPr
 	}
 	if input.Body.CostoUnitario != nil {
 		p.CostoUnitario = *input.Body.CostoUnitario
+	}
+	if input.Body.PrecioVenta != nil {
+		valor := *input.Body.PrecioVenta
+		p.PrecioVenta = &valor
 	}
 	if input.Body.TipoImpuesto != nil {
 		p.TipoImpuesto = *input.Body.TipoImpuesto
@@ -222,6 +247,30 @@ func (m *ManejadoresProductos) eliminar(_ context.Context, input *EliminarProduc
 func (m *ManejadoresProductos) nuevoSKU(departamentoID, codigo string) string {
 	m.secuencias[departamentoID]++
 	return fmt.Sprintf("%s-%06d", codigo, m.secuencias[departamentoID])
+}
+
+// validarPrecioDeVenta aplica la invariante del dominio: un producto a la venta
+// necesita un precio mayor que cero. Un producto que no se vende puede no tener
+// precio y queda como borrador.
+func validarPrecioDeVenta(permiteVenta bool, precio *int64) error {
+	if !permiteVenta {
+		return nil
+	}
+	if precio == nil || *precio <= 0 {
+		return huma.Error422UnprocessableEntity(
+			"Un producto a la venta necesita precio de venta.",
+			&huma.ErrorDetail{
+				Location: "body.precio_venta",
+				Message:  "Falta un precio de venta mayor que cero.",
+			},
+		)
+	}
+	return nil
+}
+
+// punteroInt64 devuelve un puntero al valor, para los campos opcionales.
+func punteroInt64(v int64) *int64 {
+	return &v
 }
 
 // clonarProducto devuelve una copia segura para no exponer los slices

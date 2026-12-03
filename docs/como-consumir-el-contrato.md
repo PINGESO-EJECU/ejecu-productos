@@ -124,11 +124,16 @@ Si venías del contrato anterior, estos cambios rompen clientes viejos:
 | `departamento_id` obligatorio | Catálogo en `GET /api/departamentos` |
 | `costo` → `costo_unitario` | `int64` en pesos chilenos, IVA incluido |
 | `tipo_impuesto` obligatorio | `enum`: `IVA` o `EXENTO` |
+| `precio_venta` nuevo | Opcional en `POST`/`PATCH`; obligatorio si `permite_venta` es `true`. En la respuesta viene siempre, con IVA incluido, y puede ser `null` en un borrador |
 | Filtro nuevo | `departamento_id` en el listado de productos |
 
 Los ids de categorías salen de `GET /api/categorias`; enviar uno que no exista
 responde `422` al crear o actualizar, con el índice del elemento inválido en
 `errors[].location`.
+
+`precio_venta` puede ser `null` cuando el producto no tiene precio (borrador).
+Antes de vender, revisen `permite_venta`: si es `true`, el precio está garantizado
+y es mayor que cero.
 
 `sku` y `departamento_id` son inmutables: enviarlos en `POST` o `PATCH` devuelve
 `422 unexpected property`.

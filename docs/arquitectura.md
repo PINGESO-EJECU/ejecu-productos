@@ -68,7 +68,7 @@ Ejemplo: `POST /api/productos`.
 2. Huma valida el cuerpo contra el contrato: campos obligatorios,
    `format: uuid` en `departamento_id` y en `categoria_ids`, `enum` de
    `tipo_impuesto`, `minItems` y `uniqueItems` de categorías y `minimum` de
-   `costo_unitario`. Si algo falla responde `422` sin llegar al handler.
+   `costo_unitario` y `precio_venta`. Si algo falla responde `422` sin llegar al handler.
    `sku` no existe en el cuerpo: enviarlo también da `422`
    (`unexpected property`).
 3. El handler toma el mutex, verifica que el departamento exista y que cada
@@ -134,6 +134,7 @@ CREATE TABLE productos (
     nombre          text NOT NULL,
     descripcion     text NOT NULL DEFAULT '',
     costo_unitario  bigint NOT NULL CHECK (costo_unitario >= 0),
+    precio_venta    bigint NULL CHECK (precio_venta IS NULL OR precio_venta >= 0),
     tipo_impuesto   text NOT NULL CHECK (tipo_impuesto IN ('IVA','EXENTO')),
     permite_venta   boolean NOT NULL,
     activo          boolean NOT NULL DEFAULT true,
@@ -164,6 +165,7 @@ incluido, nunca `float`.
 | `tipo_impuesto` inválido | `enum` | — | `CHECK` |
 | Dos altas simultáneas en el mismo departamento | — | correlativo en la transacción | `UNIQUE(sku)` |
 | `costo_unitario` negativo | `minimum: 0` | — | `CHECK (costo_unitario >= 0)` |
+| Producto a la venta sin precio | — | `422` | — |
 | Vender con `permite_venta=false` | — | servicio de venta | — |
 
 El detalle y cómo se verifica cada uno está en
