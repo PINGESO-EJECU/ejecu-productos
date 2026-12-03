@@ -128,8 +128,12 @@ vendibles a margen cero sin que nadie lo note.
 
 **El precio no se borra.** Se define y se puede cambiar; para dejar de vender se
 pone `permite_venta=false`. Quitar el precio exigiría distinguir "no enviado" de
-"enviado `null`" y no aporta nada al Hito 2. Un `PATCH` con
-`"precio_venta": null` se interpreta como campo ausente: el precio no cambia.
+"enviado `null`" y no aporta nada al Hito 2.
+
+El contrato **no** declara `precio_venta` como nullable en los cuerpos. Si un
+cliente envía `"precio_venta": null` de todos modos, el servicio lo trata como
+campo ausente y el precio no cambia; el mock del front hace lo mismo. Hay un test
+en cada lado que lo fija.
 
 **Sin regla `precio >= costo`.** Las ofertas y liquidaciones pueden vender bajo el
 costo. El margen se muestra, no se impone.

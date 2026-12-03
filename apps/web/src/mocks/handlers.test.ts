@@ -142,6 +142,29 @@ describe("mocks del contrato v1", () => {
     expect(respuesta.status).toBe(404)
   })
 
+  it("un PATCH con precio_venta null no borra el precio", async () => {
+    const primero = departamentos[0]
+    expect(primero).toBeDefined()
+
+    const lista = await fetch(`${base}/productos?departamento_id=${primero!.id}`)
+    const { productos } = (await lista.json()) as {
+      productos: { id: string; precio_venta: number | null }[]
+    }
+    const objetivo = productos[0]
+    expect(objetivo).toBeDefined()
+    expect(objetivo!.precio_venta).not.toBeNull()
+
+    const respuesta = await fetch(`${base}/productos/${objetivo!.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ precio_venta: null }),
+    })
+    expect(respuesta.status).toBe(200)
+
+    const actualizado = (await respuesta.json()) as { precio_venta: number | null }
+    expect(actualizado.precio_venta).toBe(objetivo!.precio_venta)
+  })
+
   it("aplica baja lógica: después del DELETE el producto responde 404", async () => {
     const libro = departamentos[2]
     expect(libro).toBeDefined()

@@ -135,6 +135,9 @@ responde `422` al crear o actualizar, con el índice del elemento inválido en
 Antes de vender, revisen `permite_venta`: si es `true`, el precio está garantizado
 y es mayor que cero.
 
+Para dejar de vender usen `permite_venta: false`: el precio no se puede quitar, y
+un `"precio_venta": null` en el `PATCH` se ignora.
+
 `sku` y `departamento_id` son inmutables: enviarlos en `POST` o `PATCH` devuelve
 `422 unexpected property`.
 

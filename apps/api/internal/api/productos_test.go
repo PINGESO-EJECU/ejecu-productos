@@ -316,6 +316,26 @@ func TestProductos(t *testing.T) {
 		}
 	})
 
+	t.Run("PATCH con precio null no borra el precio", func(t *testing.T) {
+		alta := ejecutar(t, mux, http.MethodPost, "/api/productos", cuerpoCreacion(departamentoBebidas, ""))
+		var nuevo Producto
+		if err := json.Unmarshal(alta.Body.Bytes(), &nuevo); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/productos/"+nuevo.ID, `{"precio_venta":null}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var actualizado Producto
+		if err := json.Unmarshal(rec.Body.Bytes(), &actualizado); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if actualizado.PrecioVenta == nil || *actualizado.PrecioVenta != 1600 {
+			t.Fatalf("el precio cambió: %v", actualizado.PrecioVenta)
+		}
+	})
+
 	validaciones := []struct {
 		nombre string
 		cuerpo string
