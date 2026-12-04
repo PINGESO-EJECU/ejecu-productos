@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -11,35 +12,60 @@ import (
 	"time"
 
 	apiinternal "github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/api"
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/config"
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/service"
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/store"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var version = "dev"
 
 func main() {
-	puerto := os.Getenv("API_PORT")
-	if puerto == "" {
-		puerto = "8080"
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With(
+		slog.String("servicio", "productos"),
+		slog.String("version", version),
+	)
+	slog.SetDefault(logger)
+
+	if err := ejecutar(logger); err != nil {
+		logger.Error("error fatal del servicio", slog.String("error", err.Error()))
+		os.Exit(1)
 	}
-	entorno := os.Getenv("API_ENV")
-	if entorno == "" {
-		entorno = "dev"
+}
+
+func ejecutar(logger *slog.Logger) error {
+	cfg, err := config.Cargar()
+	if err != nil {
+		return fmt.Errorf("configuración inválida: %w", err)
 	}
+
+	ctxArranque, cancelarArranque := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelarArranque()
+
+	pool, err := pgxpool.New(ctxArranque, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("error al configurar el pool de PostgreSQL: %w", err)
+	}
+	defer pool.Close()
+
+	if err := pool.Ping(ctxArranque); err != nil {
+		return fmt.Errorf("no se pudo conectar a PostgreSQL: %w", err)
+	}
+
+	almacen := store.Nuevo(pool)
+	servicio := service.Nuevo(almacen)
+	manejadores := apiinternal.NuevosManejadoresProductosConServicio(servicio)
 
 	mux := http.NewServeMux()
-	api := apiinternal.NuevaAPI(mux, version, entorno)
-	apiinternal.Registrar(api, apiinternal.NuevosManejadoresProductos())
+	api := apiinternal.NuevaAPI(mux, version, cfg.Entorno)
+	apiinternal.Registrar(api, manejadores)
 
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-		// TODO Hito 2: responder 200 solo si PostgreSQL contesta.
-		w.WriteHeader(http.StatusOK)
-	})
+	mux.HandleFunc("GET /healthz", apiinternal.NuevoHealthz())
+	mux.HandleFunc("GET /readyz", apiinternal.NuevoReadyz(pool))
 
 	servidor := &http.Server{
-		Addr:              ":" + puerto,
-		Handler:           mux,
+		Addr:              ":" + cfg.Puerto,
+		Handler:           apiinternal.NuevoMiddlewareRegistro(logger)(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -49,17 +75,31 @@ func main() {
 	ctx, detener := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer detener()
 
+	erroresServidor := make(chan error, 1)
 	go func() {
-		log.Printf("servicio de productos escuchando en :%s (entorno=%s, versión=%s)", puerto, entorno, version)
+		logger.Info("servicio de productos escuchando",
+			slog.String("puerto", cfg.Puerto),
+			slog.String("entorno", cfg.Entorno),
+		)
 		if err := servidor.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("error al iniciar el servidor: %v", err)
+			erroresServidor <- err
 		}
+		close(erroresServidor)
 	}()
 
-	<-ctx.Done()
+	select {
+	case err := <-erroresServidor:
+		if err != nil {
+			return fmt.Errorf("error del servidor HTTP: %w", err)
+		}
+	case <-ctx.Done():
+	}
+
 	ctxApagado, cancelar := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelar()
 	if err := servidor.Shutdown(ctxApagado); err != nil {
-		log.Printf("error al apagar el servidor: %v", err)
+		return fmt.Errorf("error al apagar el servidor: %w", err)
 	}
+
+	return nil
 }
