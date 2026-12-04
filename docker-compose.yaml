@@ -30,6 +30,17 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.migrate
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-productos}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-productos}?sslmode=disable}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   backend:
     build:
       context: .
@@ -39,13 +50,13 @@ services:
     environment:
       API_PORT: "8080"
       API_ENV: ${API_ENV:-dev}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-productos}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-productos}?sslmode=disable}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5130}
       TZ: ${TZ:-America/Santiago}
-      # TODO Hito 2: DATABASE_URL y AUTH_JWKS_URL cuando existan el store y la
-      # autenticación. Hoy la API no se conecta a PostgreSQL.
+      # TODO Hito 2: AUTH_JWKS_URL cuando entre la autenticación JWT.
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       # 51N1 con N=3: 5131. Puerto publicado solo en loopback (DAS, sección 4).
       - "127.0.0.1:${API_PUBLISHED_PORT:-5131}:8080"
