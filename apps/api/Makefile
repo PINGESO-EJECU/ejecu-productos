@@ -3,13 +3,13 @@
 MIGRATIONS_DIR := db/migrations
 
 migrate-up:
-	goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" up
+	go run ./cmd/migrate -dir $(MIGRATIONS_DIR) up
 
 migrate-down:
-	goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" down
+	go run ./cmd/migrate -dir $(MIGRATIONS_DIR) down
 
 migrate-status:
-	goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status
+	go run ./cmd/migrate -dir $(MIGRATIONS_DIR) status
 
 test:
 	go test -coverpkg=./internal/... -coverprofile=../../coverage.out ./internal/...

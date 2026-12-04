@@ -1,17 +1,23 @@
-# Etapa 1: instalar goose con su propio módulo
+# Etapa 1: compilar migrador con dependencias fijadas y verificadas
 FROM golang:1.26.11-alpine3.23@sha256:db99415e2625ce0ee03eed09edf7f32ae8c58dc399f28cc602a87fe7238119e4 AS build
 
 ENV GOTOOLCHAIN=local
-RUN CGO_ENABLED=0 go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
+WORKDIR /src
+
+COPY apps/api/go.mod apps/api/go.sum ./
+RUN go mod download && go mod verify
+
+COPY apps/api/ ./
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/migrate ./cmd/migrate
 
 # Etapa 2: ejecutar migraciones sin toolchain ni acceso a internet
 FROM alpine:3.23.7@sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63
 
 WORKDIR /app
 RUN addgroup -S nonroot && adduser -S -G nonroot nonroot
-COPY --from=build /go/bin/goose /usr/local/bin/goose
+COPY --from=build --chown=nonroot:nonroot /out/migrate /usr/local/bin/migrate
 COPY --chown=nonroot:nonroot apps/api/db/migrations /app/db/migrations
 
 USER nonroot:nonroot
-ENTRYPOINT ["/bin/sh", "-c"]
-CMD ["exec goose -dir /app/db/migrations postgres \"$DATABASE_URL\" up"]
+ENTRYPOINT ["/usr/local/bin/migrate"]
+CMD ["-dir", "/app/db/migrations", "up"]
