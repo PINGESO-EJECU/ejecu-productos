@@ -56,9 +56,15 @@ const (
 			p.permite_venta,
 			p.activo,
 			p.creado_en,
-			p.actualizado_en
+			p.actualizado_en,
+			MAX(pi.clave) AS imagen_clave,
+			MAX(pi.content_type) AS imagen_content_type,
+			MAX(pi.tamano) AS imagen_tamano,
+			MAX(pi.hash) AS imagen_hash,
+			MAX(pi.alt) AS imagen_alt
 		FROM productos p
 		LEFT JOIN producto_categorias pc ON pc.producto_id = p.id
+		LEFT JOIN producto_imagenes pi ON pi.producto_id = p.id AND pi.es_principal
 		WHERE p.id = $1 AND p.activo = true
 		GROUP BY p.id`
 	queryObtenerParaActualizar = `
@@ -74,6 +80,36 @@ const (
 		FROM producto_categorias
 		WHERE producto_id = $1
 		ORDER BY categoria_id`
+	queryImagenPrincipalProducto = `
+		SELECT clave, content_type, tamano, hash, COALESCE(alt, '')
+		FROM producto_imagenes
+		WHERE producto_id = $1 AND es_principal`
+	queryGuardarImagenProducto = `
+		INSERT INTO producto_imagenes (
+			producto_id, clave, content_type, tamano, hash, alt, es_principal
+		)
+		SELECT p.id, $2, $3, $4, $5, NULLIF($6::text, ''), true
+		FROM productos p
+		WHERE p.id = $1 AND p.activo = true
+		ON CONFLICT (producto_id) WHERE es_principal
+		DO UPDATE SET
+			clave = EXCLUDED.clave,
+			content_type = EXCLUDED.content_type,
+			tamano = EXCLUDED.tamano,
+			hash = EXCLUDED.hash,
+			alt = EXCLUDED.alt,
+			creado_en = now()`
+	queryEliminarImagenProducto = `
+		WITH producto AS (
+			SELECT id
+			FROM productos
+			WHERE id = $1 AND activo = true
+		), borrado AS (
+			DELETE FROM producto_imagenes
+			WHERE producto_id = (SELECT id FROM producto)
+			  AND es_principal
+		)
+		SELECT EXISTS (SELECT 1 FROM producto)`
 	queryActualizarProducto = `
 		UPDATE productos
 		SET
@@ -303,6 +339,11 @@ func (p *Postgres) Actualizar(ctx context.Context, id string, cambios CambiosPro
 		}
 	}
 
+	actualizado.Imagen, err = cargarImagenProductoTx(ctx, tx, id)
+	if err != nil {
+		return Producto{}, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return Producto{}, err
 	}
@@ -316,6 +357,37 @@ func (p *Postgres) Desactivar(ctx context.Context, id string) error {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
+		return ErrProductoNoExiste
+	}
+	return nil
+}
+
+func (p *Postgres) GuardarImagen(ctx context.Context, productoID string, imagen ImagenProducto) error {
+	tag, err := p.db.Exec(
+		ctx,
+		queryGuardarImagenProducto,
+		productoID,
+		imagen.Clave,
+		imagen.ContentType,
+		imagen.Tamano,
+		imagen.Hash,
+		imagen.Alt,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrProductoNoExiste
+	}
+	return nil
+}
+
+func (p *Postgres) EliminarImagen(ctx context.Context, productoID string) error {
+	var existe bool
+	if err := p.db.QueryRow(ctx, queryEliminarImagenProducto, productoID).Scan(&existe); err != nil {
+		return err
+	}
+	if !existe {
 		return ErrProductoNoExiste
 	}
 	return nil
@@ -383,9 +455,15 @@ func construirConsultaListar(filtros Filtros) (string, []any) {
 			p.permite_venta,
 			p.activo,
 			p.creado_en,
-			p.actualizado_en
+			p.actualizado_en,
+			MAX(pi.clave) AS imagen_clave,
+			MAX(pi.content_type) AS imagen_content_type,
+			MAX(pi.tamano) AS imagen_tamano,
+			MAX(pi.hash) AS imagen_hash,
+			MAX(pi.alt) AS imagen_alt
 		FROM productos p
 		LEFT JOIN producto_categorias pc ON pc.producto_id = p.id
+		LEFT JOIN producto_imagenes pi ON pi.producto_id = p.id AND pi.es_principal
 		WHERE p.activo = true`)
 
 	args := make([]any, 0, 3)
@@ -477,6 +555,24 @@ func cargarCategoriasProductoTx(ctx context.Context, tx ejecutor, productoID str
 	return categorias, nil
 }
 
+func cargarImagenProductoTx(ctx context.Context, tx ejecutor, productoID string) (*ImagenProducto, error) {
+	var imagen ImagenProducto
+	err := tx.QueryRow(ctx, queryImagenPrincipalProducto, productoID).Scan(
+		&imagen.Clave,
+		&imagen.ContentType,
+		&imagen.Tamano,
+		&imagen.Hash,
+		&imagen.Alt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &imagen, nil
+}
+
 func escanearProductoSinCategorias(row pgx.Row) (Producto, error) {
 	var prod Producto
 	var precio pgtype.Int8
@@ -504,6 +600,8 @@ func escanearProductoSinCategorias(row pgx.Row) (Producto, error) {
 func escanearProductoConCategorias(row pgx.Row) (Producto, error) {
 	var prod Producto
 	var precio pgtype.Int8
+	var imagenClave, imagenContentType, imagenHash, imagenAlt pgtype.Text
+	var imagenTamano pgtype.Int8
 	err := row.Scan(
 		&prod.ID,
 		&prod.SKU,
@@ -518,6 +616,11 @@ func escanearProductoConCategorias(row pgx.Row) (Producto, error) {
 		&prod.Activo,
 		&prod.CreadoEn,
 		&prod.ActualizadoEn,
+		&imagenClave,
+		&imagenContentType,
+		&imagenTamano,
+		&imagenHash,
+		&imagenAlt,
 	)
 	if err != nil {
 		return Producto{}, err
@@ -525,6 +628,15 @@ func escanearProductoConCategorias(row pgx.Row) (Producto, error) {
 	prod.PrecioVenta = pgInt8APuntero(precio)
 	if prod.CategoriaIDs == nil {
 		prod.CategoriaIDs = []string{}
+	}
+	if imagenClave.Valid {
+		prod.Imagen = &ImagenProducto{
+			Clave:       imagenClave.String,
+			ContentType: imagenContentType.String,
+			Tamano:      imagenTamano.Int64,
+			Hash:        imagenHash.String,
+			Alt:         imagenAlt.String,
+		}
 	}
 	return prod, nil
 }

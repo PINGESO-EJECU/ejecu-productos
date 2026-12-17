@@ -321,6 +321,98 @@ func TestPostgresCrear(t *testing.T) {
 	})
 }
 
+func TestPostgresImagenes(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("guardar imagen inserta metadatos y valida producto", func(t *testing.T) {
+		db := &baseFalsa{
+			pasos: []pasoSQL{
+				{contiene: "INSERT INTO producto_imagenes", tag: pgconn.NewCommandTag("INSERT 0 1")},
+				{contiene: "INSERT INTO producto_imagenes", tag: pgconn.NewCommandTag("INSERT 0 0")},
+			},
+		}
+		almacen := nuevoConBase(db)
+		imagen := ImagenProducto{
+			Clave:       "productos/prod-1/hash.png",
+			ContentType: "image/png",
+			Tamano:      123,
+			Hash:        "hash",
+			Alt:         "Café",
+		}
+		if err := almacen.GuardarImagen(ctx, "prod-1", imagen); err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if err := almacen.GuardarImagen(ctx, "prod-404", imagen); !errors.Is(err, ErrProductoNoExiste) {
+			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+	})
+
+	t.Run("eliminar imagen distingue producto inexistente", func(t *testing.T) {
+		db := &baseFalsa{
+			pasos: []pasoSQL{
+				{contiene: "WITH producto AS", row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*bool) = true
+					return nil
+				}}},
+				{contiene: "WITH producto AS", row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*bool) = false
+					return nil
+				}}},
+			},
+		}
+		almacen := nuevoConBase(db)
+		if err := almacen.EliminarImagen(ctx, "prod-1"); err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if err := almacen.EliminarImagen(ctx, "prod-404"); !errors.Is(err, ErrProductoNoExiste) {
+			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+	})
+
+	t.Run("obtener producto escanea imagen principal", func(t *testing.T) {
+		ahora := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+		fila := filaFalsa{scan: func(dest ...any) error {
+			*dest[0].(*string) = "prod-1"
+			*dest[1].(*string) = "BEB-000001"
+			*dest[2].(*string) = "dep-1"
+			*dest[3].(*string) = "Café"
+			*dest[4].(*string) = "Desc"
+			*dest[5].(*[]string) = []string{"cat-1"}
+			*dest[6].(*int64) = int64(1000)
+			*dest[7].(*pgtype.Int8) = pgtype.Int8{Int64: 1500, Valid: true}
+			*dest[8].(*string) = "IVA"
+			*dest[9].(*bool) = true
+			*dest[10].(*bool) = true
+			*dest[11].(*time.Time) = ahora
+			*dest[12].(*time.Time) = ahora
+			*dest[13].(*pgtype.Text) = pgtype.Text{String: "productos/prod-1/abc.png", Valid: true}
+			*dest[14].(*pgtype.Text) = pgtype.Text{String: "image/png", Valid: true}
+			*dest[15].(*pgtype.Int8) = pgtype.Int8{Int64: 123, Valid: true}
+			*dest[16].(*pgtype.Text) = pgtype.Text{String: "abc", Valid: true}
+			*dest[17].(*pgtype.Text) = pgtype.Text{String: "Café", Valid: true}
+			return nil
+		}}
+		db := &baseFalsa{pasos: []pasoSQL{{contiene: "WHERE p.id = $1", row: fila}}}
+		prod, err := nuevoConBase(db).Obtener(ctx, "prod-1")
+		if err != nil || prod.Imagen == nil {
+			t.Fatalf("imagen inesperada: %+v err=%v", prod.Imagen, err)
+		}
+		if prod.Imagen.Clave != "productos/prod-1/abc.png" || prod.Imagen.Alt != "Café" || prod.Imagen.Tamano != 123 {
+			t.Fatalf("metadata inesperada: %+v", prod.Imagen)
+		}
+	})
+
+	t.Run("propaga errores de base de datos en imágenes", func(t *testing.T) {
+		errDB := errors.New("fallo de conexión")
+		if err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).GuardarImagen(ctx, "prod-1", ImagenProducto{}); !errors.Is(err, errDB) {
+			t.Errorf("GuardarImagen: esperaba %v, obtuve %v", errDB, err)
+		}
+		if err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).EliminarImagen(ctx, "prod-1"); !errors.Is(err, errDB) {
+			t.Errorf("EliminarImagen: esperaba %v, obtuve %v", errDB, err)
+		}
+	})
+}
+
 func TestPostgresConsultasYMutaciones(t *testing.T) {
 	ctx := context.Background()
 	ahora := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
@@ -345,6 +437,7 @@ func TestPostgresConsultasYMutaciones(t *testing.T) {
 							"prod-1", "BEB-000001", "dep-1", "Café", "Desc",
 							[]string{"cat-1", "cat-2"}, int64(1000), pgtype.Int8{},
 							"IVA", false, true, ahora, ahora,
+							pgtype.Text{}, pgtype.Text{}, pgtype.Int8{}, pgtype.Text{}, pgtype.Text{},
 						}},
 					},
 				},
@@ -375,6 +468,11 @@ func TestPostgresConsultasYMutaciones(t *testing.T) {
 						*dest[10].(*bool) = true
 						*dest[11].(*time.Time) = ahora
 						*dest[12].(*time.Time) = ahora
+						*dest[13].(*pgtype.Text) = pgtype.Text{}
+						*dest[14].(*pgtype.Text) = pgtype.Text{}
+						*dest[15].(*pgtype.Int8) = pgtype.Int8{}
+						*dest[16].(*pgtype.Text) = pgtype.Text{}
+						*dest[17].(*pgtype.Text) = pgtype.Text{}
 						return nil
 					}},
 				},
@@ -464,6 +562,10 @@ func TestPostgresConsultasYMutaciones(t *testing.T) {
 				{
 					contiene: "INSERT INTO producto_categorias",
 					tag:      pgconn.NewCommandTag("INSERT 0 1"),
+				},
+				{
+					contiene: "FROM producto_imagenes",
+					err:      pgx.ErrNoRows,
 				},
 			},
 		}

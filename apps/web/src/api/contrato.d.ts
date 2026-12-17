@@ -96,6 +96,34 @@ export interface paths {
         patch: operations["actualizar-producto"];
         trace?: never;
     };
+    "/api/productos/{id}/imagen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtiene la imagen principal de un producto
+         * @description Devuelve los bytes de la imagen principal. Acepta ?v=<hash> para cacheo inmutable y ETag/If-None-Match.
+         */
+        get: operations["obtener-imagen-producto"];
+        put?: never;
+        /**
+         * Sube o reemplaza la imagen principal
+         * @description Sube la imagen principal del producto en multipart/form-data (JPG o PNG, hasta 5 MB). Reemplaza la imagen existente y devuelve el producto actualizado.
+         */
+        post: operations["subir-imagen-producto"];
+        /**
+         * Elimina la imagen principal
+         * @description Elimina la imagen principal del producto. Es idempotente si el producto no tiene imagen; devuelve 404 si el producto no existe.
+         */
+        delete: operations["eliminar-imagen-producto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -383,6 +411,17 @@ export interface components {
              */
             readonly id: string;
             /**
+             * @description Texto alternativo de la imagen principal. Es null si no hay imagen o no se definió.
+             * @example Café molido 1 kg
+             */
+            readonly imagen_alt: string | null;
+            /**
+             * Format: uri
+             * @description URL absoluta y versionada de la imagen principal del producto. Es null si el producto no tiene imagen.
+             * @example http://localhost:5131/api/productos/3fa85f64-5717-4562-b3fc-2c963f66afa6/imagen?v=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
+            readonly imagen_url: string | null;
+            /**
              * @description Nombre visible del producto.
              * @example Café molido 1 kg
              */
@@ -642,6 +681,126 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Producto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "obtener-imagen-producto": {
+        parameters: {
+            query?: {
+                /**
+                 * @description Hash de versión de la imagen para invalidar caché.
+                 * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                 */
+                v?: string;
+            };
+            header?: {
+                /** @description ETag de la versión en caché para responder 304. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description Identificador UUID del producto. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen principal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description La imagen no cambió. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "subir-imagen-producto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador UUID del producto. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description Texto alternativo de la imagen (opcional).
+                     * @example Café molido 1 kg
+                     */
+                    alt?: string;
+                    /**
+                     * Format: binary
+                     * @description Imagen principal en formato JPG o PNG, de hasta 5 MB.
+                     */
+                    archivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "eliminar-imagen-producto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador UUID del producto. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -72,4 +73,44 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Tags:          []string{"productos"},
 		DefaultStatus: http.StatusNoContent,
 	}, manejadores.eliminar)
+
+	huma.Register(api, huma.Operation{
+		OperationID:     "subir-imagen-producto",
+		Method:          http.MethodPost,
+		Path:            "/api/productos/{id}/imagen",
+		Summary:         "Sube o reemplaza la imagen principal",
+		Description:     "Sube la imagen principal del producto en multipart/form-data (JPG o PNG, hasta 5 MB). Reemplaza la imagen existente y devuelve el producto actualizado.",
+		Tags:            []string{"productos"},
+		MaxBodyBytes:    8 * 1024 * 1024,
+		BodyReadTimeout: 30 * time.Second,
+	}, manejadores.subirImagen)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "eliminar-imagen-producto",
+		Method:        http.MethodDelete,
+		Path:          "/api/productos/{id}/imagen",
+		Summary:       "Elimina la imagen principal",
+		Description:   "Elimina la imagen principal del producto. Es idempotente si el producto no tiene imagen; devuelve 404 si el producto no existe.",
+		Tags:          []string{"productos"},
+		DefaultStatus: http.StatusNoContent,
+	}, manejadores.eliminarImagen)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "obtener-imagen-producto",
+		Method:      http.MethodGet,
+		Path:        "/api/productos/{id}/imagen",
+		Summary:     "Obtiene la imagen principal de un producto",
+		Description: "Devuelve los bytes de la imagen principal. Acepta ?v=<hash> para cacheo inmutable y ETag/If-None-Match.",
+		Tags:        []string{"productos"},
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "Imagen principal.",
+				Content: map[string]*huma.MediaType{
+					"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+					"image/png":  {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+				},
+			},
+			"304": {Description: "La imagen no cambió."},
+		},
+	}, manejadores.obtenerImagen)
 }

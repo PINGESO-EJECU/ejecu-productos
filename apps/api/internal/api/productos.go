@@ -19,6 +19,8 @@ type Producto struct {
 	DepartamentoID string    `json:"departamento_id" format:"uuid" doc:"Departamento del producto. Determina el prefijo del SKU; ver GET /api/departamentos." example:"1b4e28ba-2fa1-11d2-883f-0016d3cca427"`
 	Nombre         string    `json:"nombre" minLength:"1" maxLength:"200" doc:"Nombre visible del producto." example:"Café molido 1 kg"`
 	Descripcion    string    `json:"descripcion,omitempty" maxLength:"1000" doc:"Descripción libre del producto." example:"Café tostado de origen."`
+	ImagenURL      *string   `json:"imagen_url" nullable:"true" readOnly:"true" format:"uri" doc:"URL absoluta y versionada de la imagen principal del producto. Es null si el producto no tiene imagen." example:"http://localhost:5131/api/productos/3fa85f64-5717-4562-b3fc-2c963f66afa6/imagen?v=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
+	ImagenAlt      *string   `json:"imagen_alt" nullable:"true" readOnly:"true" maxLength:"200" doc:"Texto alternativo de la imagen principal. Es null si no hay imagen o no se definió." example:"Café molido 1 kg"`
 	CategoriaIDs   []string  `json:"categoria_ids" nullable:"false" minItems:"1" uniqueItems:"true" doc:"Identificadores UUID de las categorías a las que pertenece el producto." example:"7c9e6679-7425-40de-944b-e07fc1f90ae7,16fd2706-8baf-433b-82eb-8c7fada847da"`
 	CostoUnitario  int64     `json:"costo_unitario" minimum:"0" doc:"Costo unitario en pesos chilenos, entero, IVA incluido." example:"12990"`
 	PrecioVenta    *int64    `json:"precio_venta" nullable:"true" minimum:"0" doc:"Precio de venta en pesos chilenos, entero, IVA incluido. Es null si el producto no tiene precio; un producto a la venta siempre lo tiene." example:"15990"`
@@ -127,6 +129,43 @@ type ActualizarProductoOutput struct {
 // EliminarProductoInput es la entrada de DELETE /api/productos/{id}.
 type EliminarProductoInput struct {
 	ID string `path:"id" format:"uuid" doc:"Identificador UUID del producto."`
+}
+
+// FormularioImagenProducto es el multipart de POST /api/productos/{id}/imagen.
+type FormularioImagenProducto struct {
+	Archivo huma.FormFile `form:"archivo" required:"true" doc:"Imagen principal en formato JPG o PNG, de hasta 5 MB."`
+	Alt     string        `form:"alt" maxLength:"200" doc:"Texto alternativo de la imagen (opcional)." example:"Café molido 1 kg"`
+}
+
+// SubirImagenProductoInput es la entrada de POST /api/productos/{id}/imagen.
+type SubirImagenProductoInput struct {
+	ID      string `path:"id" format:"uuid" doc:"Identificador UUID del producto."`
+	RawBody huma.MultipartFormFiles[FormularioImagenProducto]
+}
+
+// SubirImagenProductoOutput es la salida de POST /api/productos/{id}/imagen.
+type SubirImagenProductoOutput struct {
+	Body Producto
+}
+
+// EliminarImagenProductoInput es la entrada de DELETE /api/productos/{id}/imagen.
+type EliminarImagenProductoInput struct {
+	ID string `path:"id" format:"uuid" doc:"Identificador UUID del producto."`
+}
+
+// ObtenerImagenProductoInput es la entrada de GET /api/productos/{id}/imagen.
+type ObtenerImagenProductoInput struct {
+	ID          string `path:"id" format:"uuid" doc:"Identificador UUID del producto."`
+	Version     string `query:"v" doc:"Hash de versión de la imagen para invalidar caché." example:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
+	IfNoneMatch string `header:"If-None-Match" doc:"ETag de la versión en caché para responder 304."`
+}
+
+// ObtenerImagenProductoOutput es la salida de GET /api/productos/{id}/imagen.
+type ObtenerImagenProductoOutput struct {
+	CacheControl string `header:"Cache-Control" doc:"Directiva de caché de la imagen."`
+	ETag         string `header:"ETag" doc:"Hash de la versión de la imagen."`
+	ContentType  string `header:"Content-Type" doc:"Tipo MIME de la imagen."`
+	Body         []byte
 }
 
 // ParametroOpcional permite distinguir "no enviado" de "enviado con valor
