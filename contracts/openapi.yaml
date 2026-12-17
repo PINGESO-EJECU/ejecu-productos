@@ -384,6 +384,24 @@ components:
           format: uuid
           readOnly: true
           type: string
+        imagen_alt:
+          description: Texto alternativo de la imagen principal. Es null si no hay imagen o no se definió.
+          examples:
+            - Café molido 1 kg
+          maxLength: 200
+          readOnly: true
+          type:
+            - string
+            - "null"
+        imagen_url:
+          description: URL absoluta y versionada de la imagen principal del producto. Es null si el producto no tiene imagen.
+          examples:
+            - http://localhost:5131/api/productos/3fa85f64-5717-4562-b3fc-2c963f66afa6/imagen?v=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          format: uri
+          readOnly: true
+          type:
+            - string
+            - "null"
         nombre:
           description: Nombre visible del producto.
           examples:
@@ -425,6 +443,8 @@ components:
         - sku
         - departamento_id
         - nombre
+        - imagen_url
+        - imagen_alt
         - categoria_ids
         - costo_unitario
         - precio_venta
@@ -648,5 +668,143 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Actualiza parcialmente un producto
+      tags:
+        - productos
+  /api/productos/{id}/imagen:
+    delete:
+      description: Elimina la imagen principal del producto. Es idempotente si el producto no tiene imagen; devuelve 404 si el producto no existe.
+      operationId: eliminar-imagen-producto
+      parameters:
+        - description: Identificador UUID del producto.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del producto.
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Elimina la imagen principal
+      tags:
+        - productos
+    get:
+      description: Devuelve los bytes de la imagen principal. Acepta ?v=<hash> para cacheo inmutable y ETag/If-None-Match.
+      operationId: obtener-imagen-producto
+      parameters:
+        - description: Identificador UUID del producto.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del producto.
+            format: uuid
+            type: string
+        - description: Hash de versión de la imagen para invalidar caché.
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          explode: false
+          in: query
+          name: v
+          schema:
+            description: Hash de versión de la imagen para invalidar caché.
+            examples:
+              - 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            type: string
+        - description: ETag de la versión en caché para responder 304.
+          in: header
+          name: If-None-Match
+          schema:
+            description: ETag de la versión en caché para responder 304.
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+            image/png:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: Imagen principal.
+          headers:
+            Cache-Control:
+              schema:
+                description: Directiva de caché de la imagen.
+                type: string
+            Content-Type:
+              schema:
+                description: Tipo MIME de la imagen.
+                type: string
+            ETag:
+              schema:
+                description: Hash de la versión de la imagen.
+                type: string
+        "304":
+          description: La imagen no cambió.
+      summary: Obtiene la imagen principal de un producto
+      tags:
+        - productos
+    post:
+      description: Sube la imagen principal del producto en multipart/form-data (JPG o PNG, hasta 5 MB). Reemplaza la imagen existente y devuelve el producto actualizado.
+      operationId: subir-imagen-producto
+      parameters:
+        - description: Identificador UUID del producto.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del producto.
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              alt:
+                contentType: text/plain
+              archivo:
+                contentType: application/octet-stream
+            schema:
+              properties:
+                alt:
+                  description: Texto alternativo de la imagen (opcional).
+                  examples:
+                    - Café molido 1 kg
+                  maxLength: 200
+                  type: string
+                archivo:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  description: Imagen principal en formato JPG o PNG, de hasta 5 MB.
+                  format: binary
+                  type: string
+              required:
+                - archivo
+              type: object
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Producto"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Sube o reemplaza la imagen principal
       tags:
         - productos

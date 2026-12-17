@@ -105,6 +105,9 @@ Resumen:
 | `GET` | `/api/productos/{id}` | Obtener producto por UUID |
 | `PATCH` | `/api/productos/{id}` | Actualizar parcialmente |
 | `DELETE` | `/api/productos/{id}` | Desactivar (baja lógica) |
+| `POST` | `/api/productos/{id}/imagen` | Subir o reemplazar la imagen principal (multipart, JPG/PNG hasta 5 MB) |
+| `GET` | `/api/productos/{id}/imagen` | Obtener la imagen principal (`?v=<hash>` para caché) |
+| `DELETE` | `/api/productos/{id}/imagen` | Eliminar la imagen principal |
 
 En `API_ENV=dev` la documentación interactiva está en `/api/docs` y el
 contrato en `/api/openapi.json`.
@@ -131,7 +134,13 @@ Variables opcionales para desarrollo:
 ```bash
 API_PORT=8080
 API_ENV=dev
+PUBLIC_BASE_URL=http://localhost:5131
+IMAGENES_DIR=./datos/imagenes
 ```
+
+Las imágenes de producto se guardan en `IMAGENES_DIR` (por defecto
+`./datos/imagenes`) y su metadata en la tabla `producto_imagenes`. En Compose el
+volumen `imagenes-datos` se monta en `/data/imagenes`.
 
 Probar:
 

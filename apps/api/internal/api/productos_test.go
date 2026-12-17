@@ -1,7 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -396,6 +402,198 @@ func TestProductos(t *testing.T) {
 		rec := ejecutar(t, mux, http.MethodDelete, "/api/productos/00000000-0000-4000-8000-000000000000", "")
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("esperaba 404, obtuve %d", rec.Code)
+		}
+	})
+}
+
+func imagenDePruebaAPI(t *testing.T, formato string) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 0, G: 128, B: 255, A: 255})
+	var buf bytes.Buffer
+	var err error
+	switch formato {
+	case "png":
+		err = png.Encode(&buf, img)
+	case "jpeg":
+		err = jpeg.Encode(&buf, img, nil)
+	default:
+		t.Fatalf("formato desconocido: %s", formato)
+	}
+	if err != nil {
+		t.Fatalf("no se pudo generar la imagen: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func subirImagen(t *testing.T, mux *http.ServeMux, productoID string, archivo []byte, alt string, incluirArchivo bool) *httptest.ResponseRecorder {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	if alt != "" {
+		if err := writer.WriteField("alt", alt); err != nil {
+			t.Fatalf("no se pudo escribir alt: %v", err)
+		}
+	}
+	if incluirArchivo {
+		parte, err := writer.CreateFormFile("archivo", "imagen.bin")
+		if err != nil {
+			t.Fatalf("no se pudo crear el archivo del formulario: %v", err)
+		}
+		if _, err := parte.Write(archivo); err != nil {
+			t.Fatalf("no se pudo escribir el archivo: %v", err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("no se pudo cerrar el formulario: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/productos/"+productoID+"/imagen", &buf)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestImagenesProducto(t *testing.T) {
+	mux := nuevoMuxDePrueba(t)
+
+	rec := ejecutar(t, mux, http.MethodPost, "/api/productos", cuerpoCreacion(departamentoBebidas, ""))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("esperaba 201, obtuve %d: %s", rec.Code, rec.Body.String())
+	}
+	var creado Producto
+	if err := json.Unmarshal(rec.Body.Bytes(), &creado); err != nil {
+		t.Fatalf("respuesta inválida: %v", err)
+	}
+	if creado.ImagenURL != nil || creado.ImagenAlt != nil {
+		t.Fatalf("un producto nuevo no debería tener imagen: url=%v alt=%v", creado.ImagenURL, creado.ImagenAlt)
+	}
+
+	var urlImagen, hashImagen string
+
+	t.Run("subir imagen devuelve URL versionada y alt", func(t *testing.T) {
+		png := imagenDePruebaAPI(t, "png")
+		rec := subirImagen(t, mux, creado.ID, png, "Café de prueba", true)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var actualizado Producto
+		if err := json.Unmarshal(rec.Body.Bytes(), &actualizado); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if actualizado.ImagenURL == nil || !strings.HasPrefix(*actualizado.ImagenURL, "http://localhost:5131/api/productos/"+creado.ID+"/imagen?v=") {
+			t.Fatalf("imagen_url inesperada: %v", actualizado.ImagenURL)
+		}
+		if actualizado.ImagenAlt == nil || *actualizado.ImagenAlt != "Café de prueba" {
+			t.Fatalf("imagen_alt inesperado: %v", actualizado.ImagenAlt)
+		}
+		urlImagen = *actualizado.ImagenURL
+		hashImagen = urlImagen[strings.LastIndex(urlImagen, "=")+1:]
+		if len(hashImagen) != 64 {
+			t.Fatalf("hash de imagen inesperado: %q", hashImagen)
+		}
+	})
+
+	t.Run("obtener imagen devuelve bytes y cachea", func(t *testing.T) {
+		png := imagenDePruebaAPI(t, "png")
+		req := httptest.NewRequest(http.MethodGet, "/api/productos/"+creado.ID+"/imagen?v="+hashImagen, nil)
+		req.Header.Set("If-None-Match", `"`+hashImagen+`"`)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotModified {
+			t.Fatalf("esperaba 304, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+
+		rec = ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID+"/imagen?v="+hashImagen, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("content-type inesperado: %q", rec.Header().Get("Content-Type"))
+		}
+		if !bytes.Equal(rec.Body.Bytes(), png) {
+			t.Fatal("los bytes de la imagen no coinciden")
+		}
+		if rec.Header().Get("ETag") != `"`+hashImagen+`"` {
+			t.Fatalf("etag inesperado: %q", rec.Header().Get("ETag"))
+		}
+		if !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("cache-control inesperado: %q", rec.Header().Get("Cache-Control"))
+		}
+	})
+
+	t.Run("reemplazar imagen cambia hash y tipo", func(t *testing.T) {
+		jpg := imagenDePruebaAPI(t, "jpeg")
+		rec := subirImagen(t, mux, creado.ID, jpg, "", true)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var actualizado Producto
+		if err := json.Unmarshal(rec.Body.Bytes(), &actualizado); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if actualizado.ImagenURL == nil || *actualizado.ImagenURL == urlImagen {
+			t.Fatalf("la URL debería cambiar al reemplazar: %v", actualizado.ImagenURL)
+		}
+		if actualizado.ImagenAlt != nil {
+			t.Fatalf("imagen_alt debería ser null: %v", actualizado.ImagenAlt)
+		}
+		nuevoHash := (*actualizado.ImagenURL)[strings.LastIndex(*actualizado.ImagenURL, "=")+1:]
+		rec = ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID+"/imagen?v="+nuevoHash, "")
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" || !bytes.Equal(rec.Body.Bytes(), jpg) {
+			t.Fatalf("imagen reemplazada inesperada: code=%d ct=%s", rec.Code, rec.Header().Get("Content-Type"))
+		}
+	})
+
+	t.Run("errores de subida", func(t *testing.T) {
+		if rec := subirImagen(t, mux, creado.ID, []byte("no es una imagen"), "", true); rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("texto: esperaba 415, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := subirImagen(t, mux, creado.ID, []byte{}, "", true); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("vacía: esperaba 422, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := subirImagen(t, mux, creado.ID, make([]byte, 5*1024*1024+1), "", true); rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("grande: esperaba 413, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := subirImagen(t, mux, creado.ID, nil, "", false); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("sin archivo: esperaba 422, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := subirImagen(t, mux, creado.ID, imagenDePruebaAPI(t, "png"), strings.Repeat("a", 201), true); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("alt largo: esperaba 422, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("producto inexistente", func(t *testing.T) {
+		inexistente := "00000000-0000-4000-8000-000000000000"
+		if rec := subirImagen(t, mux, inexistente, imagenDePruebaAPI(t, "png"), "", true); rec.Code != http.StatusNotFound {
+			t.Fatalf("subir: esperaba 404, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := ejecutar(t, mux, http.MethodDelete, "/api/productos/"+inexistente+"/imagen", ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("eliminar: esperaba 404, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := ejecutar(t, mux, http.MethodGet, "/api/productos/"+inexistente+"/imagen", ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("obtener: esperaba 404, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("eliminar imagen es idempotente", func(t *testing.T) {
+		if rec := ejecutar(t, mux, http.MethodDelete, "/api/productos/"+creado.ID+"/imagen", ""); rec.Code != http.StatusNoContent {
+			t.Fatalf("esperaba 204, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := ejecutar(t, mux, http.MethodDelete, "/api/productos/"+creado.ID+"/imagen", ""); rec.Code != http.StatusNoContent {
+			t.Fatalf("esperaba 204 idempotente, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec := ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID+"/imagen", ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("esperaba 404, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		rec = ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID, "")
+		var producto Producto
+		if err := json.Unmarshal(rec.Body.Bytes(), &producto); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if producto.ImagenURL != nil || producto.ImagenAlt != nil {
+			t.Fatalf("el producto debería quedar sin imagen: url=%v alt=%v", producto.ImagenURL, producto.ImagenAlt)
 		}
 	})
 }

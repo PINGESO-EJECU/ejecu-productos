@@ -9,6 +9,8 @@ func limpiarVariables(t *testing.T) {
 		"API_ENV",
 		"DATABASE_URL",
 		"FRONTEND_URL",
+		"PUBLIC_BASE_URL",
+		"IMAGENES_DIR",
 		"TZ",
 		"AUTH_JWKS_URL",
 	} {
@@ -38,6 +40,12 @@ func TestCargar(t *testing.T) {
 		if cfg.FrontendURL != "http://localhost:5130" {
 			t.Errorf("FrontendURL = %q, esperaba http://localhost:5130", cfg.FrontendURL)
 		}
+		if cfg.PublicBaseURL != "http://localhost:5131" {
+			t.Errorf("PublicBaseURL = %q, esperaba http://localhost:5131", cfg.PublicBaseURL)
+		}
+		if cfg.ImagenesDir != "./datos/imagenes" {
+			t.Errorf("ImagenesDir = %q, esperaba ./datos/imagenes", cfg.ImagenesDir)
+		}
 		if cfg.TZ != "America/Santiago" {
 			t.Errorf("TZ = %q, esperaba America/Santiago", cfg.TZ)
 		}
@@ -52,6 +60,8 @@ func TestCargar(t *testing.T) {
 		t.Setenv("API_ENV", "prod")
 		t.Setenv("DATABASE_URL", "postgresql://usuario:clave@postgres:5432/productos")
 		t.Setenv("FRONTEND_URL", "https://productos.ejecu.cl")
+		t.Setenv("PUBLIC_BASE_URL", "https://productos.ejecu.cl/")
+		t.Setenv("IMAGENES_DIR", "/data/imagenes")
 		t.Setenv("TZ", "UTC")
 		t.Setenv("AUTH_JWKS_URL", "https://auth.ejecu.cl/.well-known/jwks.json")
 
@@ -64,6 +74,12 @@ func TestCargar(t *testing.T) {
 		}
 		if cfg.FrontendURL != "https://productos.ejecu.cl" {
 			t.Errorf("FrontendURL = %q", cfg.FrontendURL)
+		}
+		if cfg.PublicBaseURL != "https://productos.ejecu.cl" {
+			t.Errorf("PublicBaseURL = %q", cfg.PublicBaseURL)
+		}
+		if cfg.ImagenesDir != "/data/imagenes" {
+			t.Errorf("ImagenesDir = %q", cfg.ImagenesDir)
 		}
 		if cfg.AuthJWKSURL != "https://auth.ejecu.cl/.well-known/jwks.json" {
 			t.Errorf("AuthJWKSURL = %q", cfg.AuthJWKSURL)
@@ -118,6 +134,10 @@ func TestCargar(t *testing.T) {
 			{
 				nombre: "FRONTEND_URL inválida",
 				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "FRONTEND_URL": "no-es-url"},
+			},
+			{
+				nombre: "PUBLIC_BASE_URL inválida",
+				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "PUBLIC_BASE_URL": "no-es-url"},
 			},
 		}
 

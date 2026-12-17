@@ -1,7 +1,6 @@
 # Compose de desarrollo del servicio de productos (DAS, sección 4).
-# Hito 1: postgres + backend. La API todavía sirve datos simulados en memoria,
-# así que DATABASE_URL se pasa pero aún no se lee.
-# Hito 2 agrega `migrate` (Dockerfile.migrate) y `seed`.
+# Hito 2: postgres + migrate + backend. La API ya usa PostgreSQL y guarda las
+# imágenes en el volumen `imagenes-datos`.
 # Ensamblaje LPS agrega `frontend` (apps/web) y el perfil dev con mailpit.
 
 name: ejecu-productos
@@ -52,6 +51,8 @@ services:
       API_ENV: ${API_ENV:-dev}
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-productos}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-productos}?sslmode=disable}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5130}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5131}
+      IMAGENES_DIR: ${IMAGENES_DIR:-/data/imagenes}
       TZ: ${TZ:-America/Santiago}
       # TODO Hito 2: AUTH_JWKS_URL cuando entre la autenticación JWT.
     depends_on:
@@ -60,8 +61,11 @@ services:
     ports:
       # 51N1 con N=3: 5131. Puerto publicado solo en loopback (DAS, sección 4).
       - "127.0.0.1:${API_PUBLISHED_PORT:-5131}:8080"
+    volumes:
+      - imagenes-datos:/data/imagenes
     # Sin healthcheck: el runtime distroless no trae shell, curl ni wget.
     restart: unless-stopped
 
 volumes:
   postgres-datos:
+  imagenes-datos:

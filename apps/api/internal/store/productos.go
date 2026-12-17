@@ -21,8 +21,19 @@ type Producto struct {
 	TipoImpuesto   string
 	PermiteVenta   bool
 	Activo         bool
+	Imagen         *ImagenProducto
 	CreadoEn       time.Time
 	ActualizadoEn  time.Time
+}
+
+// ImagenProducto es la metadata de la imagen principal del producto. Los
+// bytes viven en el almacén de imágenes y se referencian por la clave.
+type ImagenProducto struct {
+	Clave       string
+	ContentType string
+	Tamano      int64
+	Hash        string
+	Alt         string
 }
 
 // Departamento es el catálogo que usa el SKU como prefijo.
@@ -73,10 +84,15 @@ type CambiosProducto struct {
 
 // Errores de dominio que el handler traduce a códigos HTTP.
 var (
-	ErrDepartamentoNoExiste = errors.New("el departamento no existe")
-	ErrProductoNoExiste     = errors.New("el producto no existe")
-	ErrPrecioRequerido      = errors.New("un producto a la venta necesita precio")
-	ErrSKUConflicto         = errors.New("el SKU ya existe")
+	ErrDepartamentoNoExiste  = errors.New("el departamento no existe")
+	ErrProductoNoExiste      = errors.New("el producto no existe")
+	ErrPrecioRequerido       = errors.New("un producto a la venta necesita precio")
+	ErrSKUConflicto          = errors.New("el SKU ya existe")
+	ErrImagenNoExiste        = errors.New("la imagen no existe")
+	ErrImagenInvalida        = errors.New("la imagen no es válida")
+	ErrImagenMuyGrande       = errors.New("la imagen supera el tamaño máximo")
+	ErrImagenTipoNoSoportado = errors.New("el tipo de imagen no está soportado")
+	ErrImagenAltMuyLarga     = errors.New("el texto alternativo es demasiado largo")
 )
 
 // CategoriaInexistente indica qué posición de categoria_ids no existe.
@@ -139,8 +155,18 @@ type AlmacenProductos interface {
 	Obtener(ctx context.Context, id string) (Producto, error)
 	Actualizar(ctx context.Context, id string, cambios CambiosProducto) (Producto, error)
 	Desactivar(ctx context.Context, id string) error
+	GuardarImagen(ctx context.Context, productoID string, imagen ImagenProducto) error
+	EliminarImagen(ctx context.Context, productoID string) error
 	ListarDepartamentos(ctx context.Context) ([]Departamento, error)
 	ListarCategorias(ctx context.Context) ([]Categoria, error)
+}
+
+// AlmacenImagenes guarda los bytes de las imágenes fuera de PostgreSQL. La
+// clave la genera el service y nunca proviene del nombre de archivo del cliente.
+type AlmacenImagenes interface {
+	Guardar(ctx context.Context, clave string, datos []byte) error
+	Leer(ctx context.Context, clave string) ([]byte, error)
+	Eliminar(ctx context.Context, clave string) error
 }
 
 // formatearSKU arma el identificador de negocio. El formato configurable por
@@ -153,6 +179,10 @@ func clonarProducto(p Producto) Producto {
 	copia := p
 	copia.CategoriaIDs = append([]string(nil), p.CategoriaIDs...)
 	copia.PrecioVenta = copiarPrecio(p.PrecioVenta)
+	if p.Imagen != nil {
+		imagen := *p.Imagen
+		copia.Imagen = &imagen
+	}
 	return copia
 }
 
