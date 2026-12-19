@@ -179,16 +179,18 @@ func (m *ManejadoresProductos) obtenerImagen(ctx context.Context, input *Obtener
 	}
 	if coincideETag(input.IfNoneMatch, etag) {
 		return nil, huma.ErrorWithHeaders(huma.Status304NotModified(), http.Header{
-			"ETag":          {etag},
-			"Cache-Control": {cacheControl},
+			"ETag":                   {etag},
+			"Cache-Control":          {cacheControl},
+			"X-Content-Type-Options": {"nosniff"},
 		})
 	}
 
 	return &ObtenerImagenProductoOutput{
-		CacheControl: cacheControl,
-		ETag:         etag,
-		ContentType:  imagen.ContentType,
-		Body:         datos,
+		CacheControl:        cacheControl,
+		ETag:                etag,
+		ContentType:         imagen.ContentType,
+		XContentTypeOptions: "nosniff",
+		Body:                datos,
 	}, nil
 }
 

@@ -162,10 +162,11 @@ type ObtenerImagenProductoInput struct {
 
 // ObtenerImagenProductoOutput es la salida de GET /api/productos/{id}/imagen.
 type ObtenerImagenProductoOutput struct {
-	CacheControl string `header:"Cache-Control" doc:"Directiva de caché de la imagen."`
-	ETag         string `header:"ETag" doc:"Hash de la versión de la imagen."`
-	ContentType  string `header:"Content-Type" doc:"Tipo MIME de la imagen."`
-	Body         []byte
+	CacheControl        string `header:"Cache-Control" doc:"Directiva de caché de la imagen."`
+	ETag                string `header:"ETag" doc:"Hash de la versión de la imagen."`
+	ContentType         string `header:"Content-Type" doc:"Tipo MIME de la imagen."`
+	XContentTypeOptions string `header:"X-Content-Type-Options" doc:"Evita que el navegador adivine el tipo de contenido."`
+	Body                []byte
 }
 
 // ParametroOpcional permite distinguir "no enviado" de "enviado con valor

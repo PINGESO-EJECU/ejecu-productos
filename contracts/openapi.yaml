@@ -750,6 +750,10 @@ paths:
               schema:
                 description: Hash de la versión de la imagen.
                 type: string
+            X-Content-Type-Options:
+              schema:
+                description: Evita que el navegador adivine el tipo de contenido.
+                type: string
         "304":
           description: La imagen no cambió.
       summary: Obtiene la imagen principal de un producto

@@ -504,6 +504,9 @@ func TestImagenesProducto(t *testing.T) {
 		if rec.Code != http.StatusNotModified {
 			t.Fatalf("esperaba 304, obtuve %d: %s", rec.Code, rec.Body.String())
 		}
+		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("nosniff inesperado en 304: %q", rec.Header().Get("X-Content-Type-Options"))
+		}
 
 		rec = ejecutar(t, mux, http.MethodGet, "/api/productos/"+creado.ID+"/imagen?v="+hashImagen, "")
 		if rec.Code != http.StatusOK {
@@ -511,6 +514,9 @@ func TestImagenesProducto(t *testing.T) {
 		}
 		if rec.Header().Get("Content-Type") != "image/png" {
 			t.Fatalf("content-type inesperado: %q", rec.Header().Get("Content-Type"))
+		}
+		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("nosniff inesperado: %q", rec.Header().Get("X-Content-Type-Options"))
 		}
 		if !bytes.Equal(rec.Body.Bytes(), png) {
 			t.Fatal("los bytes de la imagen no coinciden")
