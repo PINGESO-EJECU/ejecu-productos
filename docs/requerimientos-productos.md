@@ -106,7 +106,8 @@ URL.
   `/data/imagenes` con volumen `imagenes-datos`). El contrato no depende del
   backend concreto: se puede cambiar a S3/MinIO más adelante sin cambiarlo.
 - `PUBLIC_BASE_URL` (por defecto `http://localhost:5131`) define el origen de
-  `imagen_url`.
+  `imagen_url`. En el ensamblaje debe ser el origen público del gateway y no debe
+  cambiar el prefijo `/api/productos`.
 
 **Flujo para el frontend:**
 
@@ -122,6 +123,8 @@ URL.
   `imagen_url` (y idealmente `imagen_alt`). Sin ese segundo cambio, la tienda no
   ve la imagen. Ventas puede guardar la URL como snapshot en la línea de venta;
   Stock no necesita la imagen.
+- El `GET` de la imagen se mantiene público aunque entre auth porque la vitrina y
+  Catálogo lo necesitan; `POST` y `DELETE` exigirán `productos:administrar`.
 - Queda a definir: si más adelante habrá varias imágenes por producto (la tabla
   ya soporta `es_principal`, pero el contrato solo expone la principal), si
   `imagen_alt` será obligatorio, si se limpiarán archivos cuando se desactive un
@@ -437,7 +440,9 @@ Si no se pide en el MVP, dejar constancia de que el admin solo selecciona.
    admin?
 4. ¿Cómo se reactiva un producto dado de baja? ¿`activo` deja de ser `readOnly`
    o se agrega un endpoint?
-5. ¿Qué permisos y auth van a usar? ¿Público el `GET` o protegido?
+5. ¿Qué permisos y auth van a usar? ¿Público el `GET` o protegido? (Para la
+   imagen ya se decidió: `GET` público, `POST`/`DELETE` bajo
+   `productos:administrar`.)
 6. ¿La importación CSV la resuelve Productos, Stock o un BFF? ¿Crea productos,
    actualiza o ambos?
 7. ¿Van a exponer `imagen_url`, `imagen_alt` y `formato` en Catálogo

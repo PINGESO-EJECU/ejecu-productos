@@ -2,9 +2,10 @@
 
 ## Estado
 
-Decisiones adoptadas para el **contrato v1** e implementadas en el Hito 1. La
-persistencia queda para el Hito 2. Cada punto indica qué se decidió, dónde vive
-en el contrato y qué implica en la base de datos.
+Decisiones adoptadas para el **contrato v1** e implementadas en el Hito 2. Cada
+punto indica qué se decidió, dónde vive en el contrato y qué implica en la base
+de datos. Las secciones 1 a 8 conservan la decisión original; las secciones 9 y
+10 documentan imagen/ensamblaje y la excepción temporal de auditoría.
 
 > Estas decisiones se tomaron antes de habilitar `oasdiff` en CI, que es la
 > última ventana para cambiar el contrato sin publicar `/api/v2`.
@@ -36,9 +37,9 @@ catálogo se publica en `GET /api/departamentos` (`id`, `codigo`, `nombre`) para
 que el front y los servicios consumidores sepan qué id enviar; un id que no
 existe responde `422`.
 
-**Hito 2.** FK a la tabla `departamentos`. El código que usa el SKU es un dato del
-departamento, no se deriva del UUID: en el Hito 1 hay un catálogo simulado en el
-handler.
+**Implementación.** FK a la tabla `departamentos`. El código que usa el SKU es un
+dato del departamento, no se deriva del UUID; el catálogo inicial se carga en la
+migración `00002_catalogo_inicial.sql`.
 
 **Abierto.** Si los departamentos viven en otro servicio, hay que decidir si se
 validan por API en cada escritura o si se mantiene una copia local.
@@ -149,6 +150,46 @@ precio).
 **Consumidores.** Antes de vender, revisar `permite_venta`; si es `true`,
 `precio_venta` está garantizado. Guardar el precio aplicado en la línea de venta
 (snapshot).
+
+## 9. Imagen principal de producto
+
+**Decisión.** Productos es dueño de la imagen principal y de su metadata. El
+archivo se sube por separado con `POST /api/productos/{id}/imagen` (multipart) y
+se sirve con `GET /api/productos/{id}/imagen?v=<hash>`; `DELETE` elimina la
+imagen. `Producto` expone `imagen_url` (absoluta y versionada) e `imagen_alt`, ambos de
+solo lectura.
+
+- Metadata en `producto_imagenes` con índice único parcial por producto; bytes en
+  un almacén local detrás de `AlmacenImagenes` (`IMAGENES_DIR`). La interfaz
+  permite cambiar a S3/MinIO sin cambiar el contrato.
+- La clave se genera en el servidor (`productos/<uuid>/<sha256>.<ext>`); se
+  validan los bytes reales (JPEG/PNG, máximo 5 MB) y se ignora el nombre del
+  cliente.
+- `PUBLIC_BASE_URL` define el origen de `imagen_url`. En el ensamblaje debe ser
+  el origen del gateway y no debe alterar el prefijo `/api/productos`.
+- El `GET` de la imagen permanece público porque la vitrina y Catálogo lo
+  necesitan; cuando entre auth, `POST` y `DELETE` exigirán
+  `productos:administrar`.
+- Dos subidas simultáneas al mismo producto pueden dejar un archivo huérfano en
+  disco; está documentado como deuda en
+  [`modos-de-falla.md`](./modos-de-falla.md).
+
+El detalle completo está en
+[`requerimientos-productos.md`](./requerimientos-productos.md) y
+[`arquitectura.md`](./arquitectura.md).
+
+## 10. Excepción temporal de `pnpm audit`
+
+- **GHSA:** `GHSA-587h-7wmj-h5pm`.
+- **Paquete:** servidor de desarrollo de Vite (herramienta de desarrollo; no se
+  distribuye en el bundle de producción).
+- **Motivo:** la versión de Vite fijada por el catálogo del DAS no tiene una
+  actualización compatible que corrija el aviso dentro del alcance del curso. Se
+  mantiene deshabilitado únicamente ese GHSA en `pnpm.auditConfig.ignoreGhsas`
+  para que `pnpm audit` siga bloqueando cualquier vulnerabilidad nueva.
+- **Fecha de revisión:** 2026-12-19.
+- **Próxima revisión:** al actualizar Vite o antes de 2027-01-19; si existe una
+  versión corregida compatible, se elimina la excepción.
 
 ## Preguntas abiertas para el equipo
 

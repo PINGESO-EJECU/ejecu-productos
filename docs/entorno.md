@@ -187,18 +187,23 @@ docker compose down -v     # borra también los datos
 
 | Servicio | Puerto en el host | Notas |
 |---|---|---|
-| `backend` | `127.0.0.1:5131` → `8080` | `API_ENV=dev`, sirve `/api/docs` |
+| `backend` | `127.0.0.1:5131` → `8080` | `API_ENV=dev`, sirve `/api/docs`, volumen `imagenes-datos` en `/data/imagenes` |
 | `postgres` | `127.0.0.1:5433` → `5432` | volumen `postgres-datos` |
+| `migrate` | — | Aplica las migraciones `goose` y termina; `backend` espera a que termine con éxito |
 
 - Los puertos siguen la convención del DAS (`51N1` para la API, con N=3) y se
   publican solo en loopback. Se pueden cambiar con `API_PUBLISHED_PORT` y
   `POSTGRES_PUBLISHED_PORT`.
-- `migrate`, `seed`, `frontend` y `mailpit` se agregan en el Hito 2 y en el
-  ensamblaje LPS.
+- `migrate` ya forma parte del stack: corre antes de `backend` y aplica
+  `00001`, `00002` y `00003`. `seed` queda opcional; `frontend` y `mailpit` se
+  agregan en el ensamblaje LPS.
 - `.env` es obligatorio: `POSTGRES_PASSWORD` no tiene valor por defecto, para no
 dejar una credencial en el repositorio. Copia `.env.example` a `.env` y completa
 los `replace-with-*`. `.env` no se commitea.
 - La imagen de PostgreSQL está fijada por digest; no la cambies por `latest`.
+- `PUBLIC_BASE_URL` debe ser el origen público del gateway en el ensamblaje; no
+  cambies el prefijo `/api/productos` de las URLs de imagen.
+- `IMAGENES_DIR` apunta al volumen de imágenes (`/data/imagenes` en Compose).
 
 ## Hooks locales (lefthook + gitleaks)
 

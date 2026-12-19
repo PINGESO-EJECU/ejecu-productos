@@ -2,24 +2,30 @@
 
 Grupo 3 pingeso
 
-Microservicio de productos del curso DAS. Implementa el Hito 1: contrato
-publicado y endpoints respondiendo con datos simulados. PostgreSQL, sqlc,
-goose y la lógica real quedan para el Hito 2.
+Microservicio de productos del curso DAS. Implementa el Hito 2: contrato
+publicado, lógica real en `service`, persistencia PostgreSQL con `goose`,
+imagen principal de producto, configuración, observabilidad y CI.
 
 ## Estado actual
 
-- CRUD de productos con datos en memoria.
+- CRUD de productos con persistencia real en PostgreSQL (`pgxpool`) y
+  migraciones `goose` (`00001`, `00002` y `00003`).
 - SKU autogenerado e inmutable por departamento (`BEB-000001`): el cliente no lo
   envía y no se puede cambiar.
 - `costo_unitario` y `precio_venta` `int64` en pesos con IVA incluido, y
   `tipo_impuesto` (`IVA` o `EXENTO`).
 - Categorización múltiple con `categoria_ids []string` y flag `permite_venta`.
-- Contrato OpenAPI generado desde los structs de Huma.
-- Levanta con `docker compose up -d --build` (API + PostgreSQL).
+- Imagen principal por producto: subida multipart, reemplazo, descarga con
+  `ETag`/`304` y eliminación; metadata en PostgreSQL y bytes en `IMAGENES_DIR`.
+- `config.Cargar()` fail-fast, logs JSON con `X-Request-Id`, `/healthz` y
+  `/readyz`, y errores RFC 9457.
+- Contrato OpenAPI generado desde los structs de Huma y validado con `oasdiff`.
+- Levanta con `docker compose up -d --build` (PostgreSQL + `migrate` + API).
 - Hooks locales de formato, `go vet` y Gitleaks con `lefthook install`.
-- Sin autenticación todavía; los permisos quedan anotados como `TODO`.
-- Sin migraciones, sqlc ni conexión a PostgreSQL todavía: el service ya tiene
-  las reglas y el store funciona en memoria.
+- Sin autenticación todavía; los permisos quedan anotados como `TODO`. El `GET`
+  de la imagen sigue público y `POST`/`DELETE` exigirán `productos:administrar`.
+- Tests unitarios y fakes SQL; el e2e contra PostgreSQL real (Testcontainers,
+  golden y concurrencia) está en curso en otra rama.
 
 ## Pipeline de CI
 
@@ -59,18 +65,22 @@ cambia el comportamiento del servicio.
 apps/api/
 ├── cmd/api/                  # arranque del servidor
 ├── cmd/codegen/              # genera contracts/openapi.yaml
-├── internal/api/             # structs Huma, registro y handlers sobre el servicio
-├── internal/service/         # reglas de negocio sobre el store
-├── internal/store/           # interfaz y store en memoria; PostgreSQL pendiente
+├── cmd/migrate/              # aplica migraciones goose
+├── db/migrations/            # esquema, catálogo inicial e imágenes
+├── internal/api/             # structs Huma, handlers, middleware y salud
+├── internal/config/          # configuración fail-fast
+├── internal/service/         # reglas de negocio y validación de imágenes
+├── internal/store/           # PostgreSQL, almacén de imágenes y fakes de tests
 └── go.mod
 contracts/openapi.yaml        # generado, no editar a mano
-docker-compose.yaml           # postgres + backend para desarrollo
+docker-compose.yaml           # postgres + migrate + backend para desarrollo
 lefthook.yml                  # hooks de pre-commit y pre-push
 docs/modos-de-falla.md
 docs/decisiones.md
 docs/arquitectura.md
 docs/como-consumir-el-contrato.md
 docs/entorno.md
+docs/requerimientos-productos.md
 ```
 
 ## Requisitos
@@ -142,6 +152,12 @@ Las imágenes de producto se guardan en `IMAGENES_DIR` (por defecto
 `./datos/imagenes`) y su metadata en la tabla `producto_imagenes`. En Compose el
 volumen `imagenes-datos` se monta en `/data/imagenes`.
 
+`PUBLIC_BASE_URL` define el origen de `imagen_url`. En el ensamblaje debe ser el
+origen público del gateway (por ejemplo `https://api.ejecu.cl`) y **no debe
+cambiar el prefijo `/api/productos`**: las URLs se arman como
+`<PUBLIC_BASE_URL>/api/productos/<id>/imagen?v=<hash>`. El `GET` de la imagen es
+público; cuando entre auth, `POST` y `DELETE` pedirán `productos:administrar`.
+
 Probar:
 
 ```bash
@@ -157,15 +173,17 @@ docker compose up -d --build
 docker compose ps
 ```
 
-| Servicio | URL |
+| Servicio | URL / rol |
 |---|---|
+| `migrate` | Aplica migraciones `goose` y termina antes de levantar `backend` |
 | API | `http://localhost:5131/api/productos` |
 | Documentación interactiva | `http://localhost:5131/api/docs` |
 | PostgreSQL | `localhost:5433` |
+| Imágenes | volumen `imagenes-datos` montado en `/data/imagenes` |
 
 `docker compose down` para bajar conservando los datos; `docker compose down -v`
-borra también el volumen de PostgreSQL. Los puertos siguen la convención `51N1`
-del DAS y se publican solo en `127.0.0.1`.
+borra también los volúmenes de PostgreSQL e imágenes. Los puertos siguen la
+convención `51N1` del DAS y se publican solo en `127.0.0.1`.
 
 ## Hooks locales
 
@@ -195,10 +213,14 @@ regenera desde los structs.
 
 ## Decisiones
 
-- El modelado de categorías múltiples está en
-  [`docs/decisiones.md`](docs/decisiones.md).
+- El modelado de categorías múltiples y las decisiones de imagen/excepciones
+  están en [`docs/decisiones.md`](docs/decisiones.md).
 - Los modos de falla y su verificación están en
   [`docs/modos-de-falla.md`](docs/modos-de-falla.md).
+- La arquitectura y el modelo de datos actuales están en
+  [`docs/arquitectura.md`](docs/arquitectura.md).
+- Los requerimientos del frontend y la decisión de imagen están en
+  [`docs/requerimientos-productos.md`](docs/requerimientos-productos.md).
 - El entorno de desarrollo está en
   [`docs/entorno.md`](docs/entorno.md).
 
