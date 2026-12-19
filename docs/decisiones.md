@@ -191,6 +191,31 @@ El detalle completo está en
 - **Próxima revisión:** al actualizar Vite o antes de 2027-01-19; si existe una
   versión corregida compatible, se elimina la excepción.
 
+## 11. Autenticación JWT y permisos
+
+**Decisión.** Productos valida el JWT emitido por Identidad contra su JWKS
+(`AUTH_JWKS_URL`) usando `jwt/v5` y `keyfunc/v3`, igual que
+`ejecu-catalogo-grupo2`. El token se acepta desde la cookie `sesion` o desde
+`Authorization: Bearer` (llamadas entre servicios). Se exigen `iss`, `aud` y
+`exp`; los permisos vienen explícitos en `permisos []string`.
+
+- `AUTH_ISSUER` y `AUTH_AUDIENCE` (`productos`) son obligatorias al arrancar.
+- **Invitados:** `GET /api/productos`, `GET /api/productos/{id}`,
+  `GET /api/departamentos`, `GET /api/categorias` y
+  `GET /api/productos/{id}/imagen` son públicos, porque la tienda permite
+  navegar sin cuenta.
+- **Escrituras:** `POST/PATCH/DELETE` de productos e imágenes exigen
+  `productos:administrar`. Cada operación declara `x-permiso` y `401`/`403` en
+  el contrato; sin validador o sin token responde `401` (falla cerrado).
+- `cmd/identidad-dev` sirve un JWKS y tokens de prueba solo en desarrollo.
+- `ejecu-catalogo-grupo2` todavía protege sus `GET` con `catalogo:operar`; si
+  el invitado navega la vitrina a través de Catálogo, ese grupo debe hacer
+  públicos sus `GET` o emitir un token de invitado. En Productos los `GET` ya
+  quedaron públicos.
+
+El detalle operativo está en [`arquitectura.md`](./arquitectura.md) y la matriz
+de pruebas en `apps/api/internal/api/acceso_test.go`.
+
 ## Preguntas abiertas para el equipo
 
 1. ¿Qué pasa si se elimina una categoría con productos asociados? Se propone

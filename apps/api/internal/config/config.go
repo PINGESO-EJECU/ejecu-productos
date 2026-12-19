@@ -29,6 +29,8 @@ type Config struct {
 	ImagenesDir   string
 	TZ            string
 	AuthJWKSURL   string
+	AuthIssuer    string
+	AuthAudience  string
 }
 
 // Cargar lee las variables de entorno del proceso, aplica valores por defecto
@@ -59,6 +61,21 @@ func Cargar() (Config, error) {
 		return Config{}, err
 	}
 
+	authJWKSURL, err := leerAuthJWKSURL()
+	if err != nil {
+		return Config{}, err
+	}
+
+	authIssuer := strings.TrimSpace(os.Getenv("AUTH_ISSUER"))
+	if authIssuer == "" {
+		return Config{}, errors.New("falta la variable de entorno obligatoria AUTH_ISSUER")
+	}
+
+	authAudience := strings.TrimSpace(os.Getenv("AUTH_AUDIENCE"))
+	if authAudience == "" {
+		return Config{}, errors.New("falta la variable de entorno obligatoria AUTH_AUDIENCE")
+	}
+
 	imagenesDir := strings.TrimSpace(os.Getenv("IMAGENES_DIR"))
 	if imagenesDir == "" {
 		imagenesDir = imagenesDirPorDefecto
@@ -77,7 +94,9 @@ func Cargar() (Config, error) {
 		PublicBaseURL: publicBaseURL,
 		ImagenesDir:   imagenesDir,
 		TZ:            tz,
-		AuthJWKSURL:   strings.TrimSpace(os.Getenv("AUTH_JWKS_URL")),
+		AuthJWKSURL:   authJWKSURL,
+		AuthIssuer:    authIssuer,
+		AuthAudience:  authAudience,
 	}, nil
 }
 
@@ -132,6 +151,20 @@ func leerFrontendURL() (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return "", fmt.Errorf("FRONTEND_URL inválida %q: debe incluir esquema http/https y host", raw)
+	}
+
+	return raw, nil
+}
+
+func leerAuthJWKSURL() (string, error) {
+	raw := strings.TrimSpace(os.Getenv("AUTH_JWKS_URL"))
+	if raw == "" {
+		return "", errors.New("falta la variable de entorno obligatoria AUTH_JWKS_URL")
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", fmt.Errorf("AUTH_JWKS_URL inválida %q: debe incluir esquema http/https y host", raw)
 	}
 
 	return raw, nil

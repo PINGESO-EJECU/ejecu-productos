@@ -18,7 +18,7 @@ func nuevoMuxDePrueba(t *testing.T) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
 	api := NuevaAPI(mux, "test", "test")
-	Registrar(api, NuevosManejadoresProductos())
+	Registrar(api, NuevosManejadoresProductos(), validadorPermisivo{})
 	return mux
 }
 
@@ -28,6 +28,7 @@ func ejecutar(t *testing.T, mux *http.ServeMux, metodo, ruta, cuerpo string) *ht
 	if cuerpo != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	req.Header.Set("Authorization", "Bearer "+tokenAdmin)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
@@ -450,6 +451,7 @@ func subirImagen(t *testing.T, mux *http.ServeMux, productoID string, archivo []
 
 	req := httptest.NewRequest(http.MethodPost, "/api/productos/"+productoID+"/imagen", &buf)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+tokenAdmin)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec

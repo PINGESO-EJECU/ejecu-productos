@@ -23,6 +23,9 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Imagen vacía o corrupta | Service (`DecodeConfig`) | `422` | `POST` de archivo vacío o PNG truncado |
 | Imagen demasiado grande | Handler + service (`MaxImagenBytes`) | `413` | `POST` de archivo de más de 5 MB |
 | Dos subidas simultáneas al mismo producto | Upsert de metadata + limpieza best-effort | Última gana; puede quedar archivo huérfano | Anotado abajo; no bloquea la operación |
+| Escritura sin token o token inválido | Middleware `autorizar` + validador JWT | `401` | Matriz en `acceso_test.go` (sin token, expirado, otra llave, otra audiencia) |
+| Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `operacion` y `sin-permisos` en `acceso_test.go` |
+| `GET` de invitado | Operaciones sin `x-permiso` | `200` sin token | `GET` de productos, catálogos e imagen en `acceso_test.go` |
 | Vender con `permite_venta=false` | Service del flujo de venta (fuera de este servicio) | Lo define ventas; no se usa `409` | Cuando exista el endpoint de venta |
 
 ## 1. Secuencial de SKU duplicado (concurrente)
@@ -204,6 +207,28 @@ principal** en la base.
 puede garantizar entre dos procesos concurrentes. No afecta la respuesta ni la
 imagen servida; se documenta como deuda para una limpieza periódica o un
 almacén con recolección de basura.
+
+## 13. Acceso sin token o sin permiso
+
+**Qué pasa.** Un cliente intenta una escritura sin sesión, con un JWT expirado,
+con firma de otra llave, de otra audiencia, mal formado, o con un token válido
+pero sin `productos:administrar`. También puede intentar leer como invitado.
+
+**Cómo se previene.**
+- Cada operación protegida declara `x-permiso: productos:administrar` y
+  `Errors: [401, 403]`. Los `GET` de productos, departamentos, categorías e
+  imágenes no tienen `x-permiso` y son públicos.
+- `credenciales` lee el token de `Authorization: Bearer` o de la cookie
+  `sesion`; `autorizar` valida firma (`EdDSA`/`RS256`), `iss`, `aud`, `exp` y
+  `sub` contra el JWKS de `AUTH_JWKS_URL`.
+- Sin token, con token inválido o sin validador configurado → `401`. Token
+  válido sin el permiso → `403`. Ambos errores usan `application/problem+json`
+  y no loguean el token.
+
+**Cómo se verifica.** `internal/api/acceso_test.go` prueba la matriz de
+perfiles (`admin`, `operacion`, `sin-permisos`), tokens expirados, firma de otra
+llave, otra audiencia, token mal formado, cookie `sesion`, falla cerrada sin
+validador, JWKS caído y los `GET` públicos de invitado.
 
 ## Esquema actual
 

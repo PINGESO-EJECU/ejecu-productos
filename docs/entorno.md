@@ -204,6 +204,11 @@ los `replace-with-*`. `.env` no se commitea.
 - `PUBLIC_BASE_URL` debe ser el origen público del gateway en el ensamblaje; no
   cambies el prefijo `/api/productos` de las URLs de imagen.
 - `IMAGENES_DIR` apunta al volumen de imágenes (`/data/imagenes` en Compose).
+- `AUTH_JWKS_URL`, `AUTH_ISSUER` y `AUTH_AUDIENCE` habilitan la validación JWT.
+  En Compose apuntan a `identidad-dev` (perfil `dev`); para obtener un token de
+  prueba: `curl "http://127.0.0.1:8090/dev/token?perfil=admin"`.
+- Los `GET` de productos, catálogos e imágenes son públicos; las escrituras
+  requieren `productos:administrar`.
 
 ## Hooks locales (lefthook + gitleaks)
 

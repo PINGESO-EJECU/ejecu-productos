@@ -12,6 +12,7 @@ import (
 	"time"
 
 	apiinternal "github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/api"
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/autenticacion"
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/config"
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/service"
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/store"
@@ -39,6 +40,9 @@ func ejecutar(logger *slog.Logger) error {
 		return fmt.Errorf("configuración inválida: %w", err)
 	}
 
+	ctx, detener := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer detener()
+
 	ctxArranque, cancelarArranque := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelarArranque()
 
@@ -57,12 +61,17 @@ func ejecutar(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("no se pudo inicializar el almacenamiento de imágenes: %w", err)
 	}
+	validador, err := autenticacion.Nuevo(ctx, cfg.AuthJWKSURL, cfg.AuthIssuer, cfg.AuthAudience)
+	if err != nil {
+		return fmt.Errorf("configuración JWT inválida: %w", err)
+	}
+
 	servicio := service.Nuevo(almacen, almacenImagenes)
 	manejadores := apiinternal.NuevosManejadoresProductosConServicio(servicio, cfg.PublicBaseURL)
 
 	mux := http.NewServeMux()
 	api := apiinternal.NuevaAPI(mux, version, cfg.Entorno)
-	apiinternal.Registrar(api, manejadores)
+	apiinternal.Registrar(api, manejadores, validador)
 
 	mux.HandleFunc("GET /healthz", apiinternal.NuevoHealthz())
 	mux.HandleFunc("GET /readyz", apiinternal.NuevoReadyz(pool))
@@ -75,9 +84,6 @@ func ejecutar(logger *slog.Logger) error {
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, detener := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer detener()
 
 	erroresServidor := make(chan error, 1)
 	go func() {

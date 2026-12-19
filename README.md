@@ -21,9 +21,10 @@ imagen principal de producto, configuración, observabilidad y CI.
   `/readyz`, y errores RFC 9457.
 - Contrato OpenAPI generado desde los structs de Huma y validado con `oasdiff`.
 - Levanta con `docker compose up -d --build` (PostgreSQL + `migrate` + API).
-- Hooks locales de formato, `go vet` y Gitleaks con `lefthook install`.
-- Sin autenticación todavía; los permisos quedan anotados como `TODO`. El `GET`
-  de la imagen sigue público y `POST`/`DELETE` exigirán `productos:administrar`.
+- Autenticación JWT contra el JWKS de Identidad (`AUTH_JWKS_URL`), con cookie
+  `sesion` o `Authorization: Bearer`. Los `GET` de productos, catálogos e
+  imágenes son públicos para invitados; las escrituras exigen
+  `productos:administrar`.
 - Tests unitarios y fakes SQL; el e2e contra PostgreSQL real (Testcontainers,
   golden y concurrencia) está en curso en otra rama.
 
@@ -65,10 +66,13 @@ cambia el comportamiento del servicio.
 apps/api/
 ├── cmd/api/                  # arranque del servidor
 ├── cmd/codegen/              # genera contracts/openapi.yaml
+├── cmd/identidad-dev/        # emisor JWT/JWKS solo para desarrollo
 ├── cmd/migrate/              # aplica migraciones goose
 ├── db/migrations/            # esquema, catálogo inicial e imágenes
-├── internal/api/             # structs Huma, handlers, middleware y salud
+├── internal/api/             # structs Huma, handlers, middleware, auth y salud
+├── internal/autenticacion/   # validación JWT contra JWKS + emisor de prueba
 ├── internal/config/          # configuración fail-fast
+├── internal/sesion/          # token desde cookie/Bearer y credenciales en contexto
 ├── internal/service/         # reglas de negocio y validación de imágenes
 ├── internal/store/           # PostgreSQL, almacén de imágenes y fakes de tests
 └── go.mod
@@ -119,6 +123,11 @@ Resumen:
 | `GET` | `/api/productos/{id}/imagen` | Obtener la imagen principal (`?v=<hash>` para caché) |
 | `DELETE` | `/api/productos/{id}/imagen` | Eliminar la imagen principal |
 
+Los `GET` son públicos para que un invitado pueda ver productos e imágenes. Las
+escrituras (`POST`/`PATCH`/`DELETE` de productos e imágenes) exigen JWT válido
+con permiso `productos:administrar`; el token se lee de la cookie `sesion` o de
+`Authorization: Bearer`.
+
 En `API_ENV=dev` la documentación interactiva está en `/api/docs` y el
 contrato en `/api/openapi.json`.
 
@@ -146,6 +155,9 @@ API_PORT=8080
 API_ENV=dev
 PUBLIC_BASE_URL=http://localhost:5131
 IMAGENES_DIR=./datos/imagenes
+AUTH_JWKS_URL=http://localhost:8090/.well-known/jwks.json
+AUTH_ISSUER=http://identidad-dev
+AUTH_AUDIENCE=productos
 ```
 
 Las imágenes de producto se guardan en `IMAGENES_DIR` (por defecto
@@ -180,6 +192,7 @@ docker compose ps
 | Documentación interactiva | `http://localhost:5131/api/docs` |
 | PostgreSQL | `localhost:5433` |
 | Imágenes | volumen `imagenes-datos` montado en `/data/imagenes` |
+| `identidad-dev` | perfil `dev`: JWKS en `http://localhost:8090` y token en `/dev/token?perfil=admin` |
 
 `docker compose down` para bajar conservando los datos; `docker compose down -v`
 borra también los volúmenes de PostgreSQL e imágenes. Los puertos siguen la
