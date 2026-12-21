@@ -24,7 +24,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	api := apiinternal.NuevaAPI(mux, "dev", "dev")
-	apiinternal.Registrar(api, apiinternal.NuevosManejadoresProductos())
+	apiinternal.Registrar(api, apiinternal.NuevosManejadoresProductos(), nil)
 
 	datos, err := json.MarshalIndent(api.OpenAPI(), "", "  ")
 	if err != nil {

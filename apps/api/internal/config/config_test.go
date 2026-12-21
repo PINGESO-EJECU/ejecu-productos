@@ -13,9 +13,18 @@ func limpiarVariables(t *testing.T) {
 		"IMAGENES_DIR",
 		"TZ",
 		"AUTH_JWKS_URL",
+		"AUTH_ISSUER",
+		"AUTH_AUDIENCE",
 	} {
 		t.Setenv(clave, "")
 	}
+}
+
+func setAuthValida(t *testing.T) {
+	t.Helper()
+	t.Setenv("AUTH_JWKS_URL", "http://identidad.test/.well-known/jwks.json")
+	t.Setenv("AUTH_ISSUER", "http://identidad.test")
+	t.Setenv("AUTH_AUDIENCE", "productos")
 }
 
 func TestCargar(t *testing.T) {
@@ -23,6 +32,7 @@ func TestCargar(t *testing.T) {
 		limpiarVariables(t)
 		const dbURL = "postgres://productos:prueba@postgres:5432/productos?sslmode=disable"
 		t.Setenv("DATABASE_URL", dbURL)
+		setAuthValida(t)
 
 		cfg, err := Cargar()
 		if err != nil {
@@ -49,8 +59,8 @@ func TestCargar(t *testing.T) {
 		if cfg.TZ != "America/Santiago" {
 			t.Errorf("TZ = %q, esperaba America/Santiago", cfg.TZ)
 		}
-		if cfg.AuthJWKSURL != "" {
-			t.Errorf("AuthJWKSURL = %q, esperaba vacío", cfg.AuthJWKSURL)
+		if cfg.AuthJWKSURL != "http://identidad.test/.well-known/jwks.json" || cfg.AuthIssuer != "http://identidad.test" || cfg.AuthAudience != "productos" {
+			t.Errorf("auth inesperada: %+v", cfg)
 		}
 	})
 
@@ -64,6 +74,8 @@ func TestCargar(t *testing.T) {
 		t.Setenv("IMAGENES_DIR", "/data/imagenes")
 		t.Setenv("TZ", "UTC")
 		t.Setenv("AUTH_JWKS_URL", "https://auth.ejecu.cl/.well-known/jwks.json")
+		t.Setenv("AUTH_ISSUER", "https://auth.ejecu.cl")
+		t.Setenv("AUTH_AUDIENCE", "productos")
 
 		cfg, err := Cargar()
 		if err != nil {
@@ -81,8 +93,8 @@ func TestCargar(t *testing.T) {
 		if cfg.ImagenesDir != "/data/imagenes" {
 			t.Errorf("ImagenesDir = %q", cfg.ImagenesDir)
 		}
-		if cfg.AuthJWKSURL != "https://auth.ejecu.cl/.well-known/jwks.json" {
-			t.Errorf("AuthJWKSURL = %q", cfg.AuthJWKSURL)
+		if cfg.AuthJWKSURL != "https://auth.ejecu.cl/.well-known/jwks.json" || cfg.AuthIssuer != "https://auth.ejecu.cl" || cfg.AuthAudience != "productos" {
+			t.Errorf("auth inesperada: %+v", cfg)
 		}
 	})
 
@@ -90,6 +102,7 @@ func TestCargar(t *testing.T) {
 		for _, entorno := range []string{"dev", "test", "prod"} {
 			limpiarVariables(t)
 			t.Setenv("DATABASE_URL", "postgres://u:p@postgres:5432/db")
+			setAuthValida(t)
 			t.Setenv("API_ENV", entorno)
 
 			cfg, err := Cargar()
@@ -139,11 +152,28 @@ func TestCargar(t *testing.T) {
 				nombre: "PUBLIC_BASE_URL inválida",
 				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "PUBLIC_BASE_URL": "no-es-url"},
 			},
+			{
+				nombre: "falta AUTH_JWKS_URL",
+				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "AUTH_JWKS_URL": ""},
+			},
+			{
+				nombre: "AUTH_JWKS_URL inválida",
+				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "AUTH_JWKS_URL": "no-es-url"},
+			},
+			{
+				nombre: "falta AUTH_ISSUER",
+				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "AUTH_ISSUER": ""},
+			},
+			{
+				nombre: "falta AUTH_AUDIENCE",
+				env:    map[string]string{"DATABASE_URL": "postgres://u:p@postgres:5432/db", "AUTH_AUDIENCE": ""},
+			},
 		}
 
 		for _, tc := range casos {
 			t.Run(tc.nombre, func(t *testing.T) {
 				limpiarVariables(t)
+				setAuthValida(t)
 				for k, v := range tc.env {
 					t.Setenv(k, v)
 				}

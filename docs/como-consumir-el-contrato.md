@@ -22,7 +22,7 @@ propósito. Usa siempre el `openapi.yaml` del repositorio o de una release.
 2. Generar el cliente con la herramienta de tu lenguaje.
 3. Desarrollar contra un mock (Prism o MSW) mientras no necesites datos reales.
 4. Apuntar a la API con una variable de entorno, reenviando el JWT del usuario y
-   `X-Request-Id`.
+   `X-Request-Id`. Para los `GET` públicos de invitado no hace falta token.
 
 ## Paso 1 — copiar el contrato
 
@@ -103,6 +103,18 @@ Responde según los `example` del contrato. Si prefieres mocks en código, usa
 - La URL va por variable de entorno (`PRODUCTOS_URL`), nunca hardcodeada.
 - Reenvía el **JWT del usuario** y el **`X-Request-Id`** en cada llamada (DAS §2).
 - Define timeouts y trata los códigos de error (ver abajo).
+
+## Autenticación
+
+Los `GET` de productos, catálogos e imágenes son públicos: un invitado puede
+navegar sin token. Las escrituras (`POST`, `PATCH`, `DELETE` de productos e
+imágenes) exigen un JWT válido con permiso `productos:administrar`.
+
+- El navegador envía la cookie `sesion` (HttpOnly, Secure, SameSite=Lax).
+- Entre servicios se reenvía el mismo JWT como `Authorization: Bearer <token>`.
+- El contrato declara `cookieAuth` y `bearerAuth` en `components.securitySchemes`.
+- Sin token o con token inválido responde `401`; sin el permiso, `403`, ambos
+  en `application/problem+json`.
 
 ## Qué garantiza el contrato y qué no
 

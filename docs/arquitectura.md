@@ -18,13 +18,14 @@ Implementado en `main`:
 - Observabilidad con `slog` JSON, `X-Request-Id`, `/healthz` y `/readyz`.
 - Imagen principal de producto: metadata en PostgreSQL y bytes en un almacén
   local detrás de `AlmacenImagenes`.
+- Autenticación JWT contra `AUTH_JWKS_URL` y autorización por permiso con
+  `x-permiso`; `GET` públicos para invitados y escrituras bajo
+  `productos:administrar`.
 - Contrato OpenAPI generado desde los structs de Huma y validado con `oasdiff`.
 - Pipeline de CI con calidad, seguridad e imagen.
 
 Pendiente para el cierre del hito:
 
-- Autenticación JWT y permisos (`AUTH_JWKS_URL` ya se lee como configuración
-  opcional; faltan validación de firma, matriz de permisos y `acceso_test.go`).
 - Pruebas e2e contra PostgreSQL real con Testcontainers, golden determinista y
   evidencia en rojo al romper el lock o `UNIQUE(sku)`.
 - Tabla/migración de auditoría.
@@ -91,6 +92,27 @@ la autenticación, `POST` y `DELETE` exigirán el permiso `productos:administrar
 Dos subidas simultáneas al mismo producto pueden dejar un archivo huérfano en
 disco si una reemplaza a la otra antes de que termine la limpieza best-effort.
 El riesgo está anotado en [`modos-de-falla.md`](./modos-de-falla.md).
+
+## Autenticación y permisos
+
+- `internal/autenticacion` valida el JWT con `keyfunc` contra `AUTH_JWKS_URL`,
+  acepta firma `EdDSA` o `RS256`, exige `iss`, `aud`, `exp` y `sub`, y lee los
+  permisos del claim `permisos []string`. `AUTH_ISSUER` y `AUTH_AUDIENCE`
+  (`productos`) se validan al arrancar.
+- `internal/sesion` obtiene el token desde `Authorization: Bearer` o desde la
+  cookie `sesion` (en ese orden) y lo guarda en el contexto junto al
+  `X-Request-Id`.
+- `internal/api/autorizacion.go` registra los middlewares `credenciales` y
+  `autorizar`. Cada operación protegida declara `x-permiso` y añade `401`/`403`
+  al contrato. Sin token o con token inválido responde `401`; con token válido
+  sin el permiso responde `403`. Si no hay validador, falla cerrado (`401`).
+- **Invitados:** `GET /api/productos`, `GET /api/productos/{id}`,
+  `GET /api/departamentos`, `GET /api/categorias` y
+  `GET /api/productos/{id}/imagen` son públicos. Las escrituras y la subida o
+  borrado de imagen exigen `productos:administrar`.
+- `cmd/identidad-dev` (perfil `dev`) emite tokens y sirve un JWKS local para
+  probar sin esperar al servicio de Identidad; no entra en la imagen de
+  producción.
 
 ## El contrato como artefacto
 
@@ -181,7 +203,7 @@ y de responderse por ID, pero no se borra. Repetir el `DELETE` es idempotente.
 | Existencia de departamento | `422` + FK a `departamentos` | — |
 | Categorías | `422` con detalle por índice + tabla puente con FK | — |
 | Imagen principal | `producto_imagenes` + `AlmacenImagenes` local + endpoints | Definir producción (volumen local vs S3/MinIO) |
-| Permisos | `AUTH_JWKS_URL` preparada en config | JWT + roles + `acceso_test.go` |
+| Permisos | JWT contra JWKS, cookie/Bearer y `x-permiso`; matriz en `acceso_test.go` | CORS y permisos de lectura si el equipo decide cerrar los `GET` |
 | Trazabilidad | `X-Request-Id`, logs JSON, `/healthz`, `/readyz` | Auditoría de escrituras |
 | Pruebas | Unitarias y fakes SQL | e2e con PostgreSQL real, golden y prueba en rojo |
 | Consultas | `pgx` directo | Migración a `sqlc` |
@@ -293,10 +315,13 @@ El detalle y las preguntas que siguen abiertas están en
 apps/api/
 ├── cmd/api/            # arranque, /healthz, /readyz, apagado ordenado
 ├── cmd/codegen/        # genera contracts/openapi.yaml desde los structs
+├── cmd/identidad-dev/  # emisor JWT/JWKS solo para desarrollo
 ├── cmd/migrate/        # aplica migraciones goose
 ├── db/migrations/      # 00001 esquema, 00002 catálogo, 00003 imágenes
-├── internal/api/       # structs Huma, handlers, middleware, salud
+├── internal/api/       # structs Huma, handlers, middleware, auth y salud
+├── internal/autenticacion/ # validación JWT/JWKS y emisor de prueba
 ├── internal/config/    # configuración fail-fast
+├── internal/sesion/    # token desde cookie/Bearer y credenciales en contexto
 ├── internal/service/   # reglas de negocio y validación de imágenes
 └── internal/store/     # PostgreSQL, almacén de imágenes y fakes de prueba
 ```

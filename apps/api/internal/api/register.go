@@ -4,11 +4,16 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/autenticacion"
 	"github.com/danielgtaylor/huma/v2"
 )
 
 // Registrar registra las operaciones de productos en la API Huma.
-func Registrar(api huma.API, manejadores *ManejadoresProductos) {
+func Registrar(api huma.API, manejadores *ManejadoresProductos, validador autenticacion.ValidadorToken) {
+	// Deben registrarse antes que las operaciones: Huma toma los middlewares al
+	// registrar. credenciales lee el token y autorizar decide el acceso según
+	// x-permiso. Las operaciones sin x-permiso (GET públicos) pasan sin token.
+	api.UseMiddleware(credenciales, autorizar(api, validador))
 	huma.Register(api, huma.Operation{
 		OperationID:   "crear-producto",
 		Method:        http.MethodPost,
@@ -17,6 +22,8 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Description:   "Crea un producto con SKU autogenerado a partir del departamento y al menos una categoría. El SKU es inmutable.",
 		Tags:          []string{"productos"},
 		DefaultStatus: http.StatusCreated,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
 	}, manejadores.crear)
 
 	huma.Register(api, huma.Operation{
@@ -62,6 +69,8 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Summary:     "Actualiza parcialmente un producto",
 		Description: "Actualiza solo los campos enviados. El SKU y el departamento son inmutables.",
 		Tags:        []string{"productos"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:  map[string]any{"x-permiso": permisoAdministrar},
 	}, manejadores.actualizar)
 
 	huma.Register(api, huma.Operation{
@@ -72,6 +81,8 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Description:   "Aplica una baja lógica: el producto deja de listarse y de ser accesible por ID.",
 		Tags:          []string{"productos"},
 		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
 	}, manejadores.eliminar)
 
 	huma.Register(api, huma.Operation{
@@ -83,6 +94,8 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Tags:            []string{"productos"},
 		MaxBodyBytes:    8 * 1024 * 1024,
 		BodyReadTimeout: 30 * time.Second,
+		Errors:          []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:      map[string]any{"x-permiso": permisoAdministrar},
 	}, manejadores.subirImagen)
 
 	huma.Register(api, huma.Operation{
@@ -93,6 +106,8 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos) {
 		Description:   "Elimina la imagen principal del producto. Es idempotente si el producto no tiene imagen; devuelve 404 si el producto no existe.",
 		Tags:          []string{"productos"},
 		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
 	}, manejadores.eliminarImagen)
 
 	huma.Register(api, huma.Operation{

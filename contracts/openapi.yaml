@@ -454,6 +454,17 @@ components:
         - creado_en
         - actualizado_en
       type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: Mismo JWT, reenviado entre servicios.
+      scheme: bearer
+      type: http
+    cookieAuth:
+      description: JWT emitido por el servicio de identidad en cookie HttpOnly, Secure, SameSite=Lax.
+      in: cookie
+      name: sesion
+      type: apiKey
 info:
   description: CRUD de productos con SKU autogenerado e inmutable por departamento, categorización múltiple, costo unitario con IVA incluido y flag de venta.
   title: Servicio de Productos
@@ -574,15 +585,34 @@ paths:
               schema:
                 description: URL del producto creado.
                 type: string
-        default:
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Error
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
       summary: Crea un producto
       tags:
         - productos
+      x-permiso: productos:administrar
   /api/productos/{id}:
     delete:
       description: "Aplica una baja lógica: el producto deja de listarse y de ser accesible por ID."
@@ -599,15 +629,34 @@ paths:
       responses:
         "204":
           description: No Content
-        default:
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Error
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
       summary: Desactiva un producto
       tags:
         - productos
+      x-permiso: productos:administrar
     get:
       description: Devuelve un producto activo por su UUID.
       operationId: obtener-producto
@@ -661,15 +710,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/Producto"
           description: OK
-        default:
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Error
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
       summary: Actualiza parcialmente un producto
       tags:
         - productos
+      x-permiso: productos:administrar
   /api/productos/{id}/imagen:
     delete:
       description: Elimina la imagen principal del producto. Es idempotente si el producto no tiene imagen; devuelve 404 si el producto no existe.
@@ -686,15 +754,34 @@ paths:
       responses:
         "204":
           description: No Content
-        default:
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Error
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
       summary: Elimina la imagen principal
       tags:
         - productos
+      x-permiso: productos:administrar
     get:
       description: Devuelve los bytes de la imagen principal. Acepta ?v=<hash> para cacheo inmutable y ETag/If-None-Match.
       operationId: obtener-imagen-producto
@@ -803,12 +890,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Producto"
           description: OK
-        default:
+        "401":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
-          description: Error
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
       summary: Sube o reemplaza la imagen principal
       tags:
         - productos
+      x-permiso: productos:administrar

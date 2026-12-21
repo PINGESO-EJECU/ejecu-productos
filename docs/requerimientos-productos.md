@@ -236,50 +236,32 @@ dueño de `activo`/`permite_venta`; Catálogo es dueño de `visible`/publicado.
 
 ### 3.5 Auth, permisos y CORS
 
-El contrato de Productos no tiene `securitySchemes`; el README dice "Sin
-autenticación todavía; los permisos quedan anotados como TODO". Para el admin:
+**Implementado en Productos siguiendo el patrón de `ejecu-catalogo-grupo2`:**
 
-- `POST`, `PATCH`, `DELETE` y la importación deben exigir permiso.
-- `GET` puede ser público (si la vitrina usa Productos) o exigir
-  `productos:consultar` (si la vitrina usa Catálogo).
-- Los demás servicios usan cookie `sesion` (JWT emitido por Identidad) y/o
-  bearer. Productos debería alinearse.
+- El token JWT se valida contra `AUTH_JWKS_URL` (EdDSA o RS256), con `iss`,
+  `aud` (`productos`) y `exp` obligatorios. Se acepta desde la cookie `sesion` o
+  desde `Authorization: Bearer`.
+- `GET /api/productos`, `GET /api/productos/{id}`, `GET /api/departamentos`,
+  `GET /api/categorias` y `GET /api/productos/{id}/imagen` son **públicos**
+  para que un invitado pueda navegar la tienda sin cuenta.
+- Las escrituras (`POST/PATCH/DELETE` de productos e imágenes) exigen
+  `productos:administrar`; cada operación declara `x-permiso` y respuestas
+  `401`/`403` RFC 9457.
+- El contrato declara `securitySchemes` `cookieAuth` (cookie `sesion`) y
+  `bearerAuth`.
 
-Propuesta de permisos (a confirmar por el grupo):
+| Operación | Permiso |
+| --- | --- |
+| `GET /api/productos`, `/api/productos/{id}`, catálogos e imagen | público |
+| `POST/PATCH/DELETE /api/productos` | `productos:administrar` |
+| `POST/DELETE /api/productos/{id}/imagen` | `productos:administrar` |
+| Importación CSV | `productos:importar` (pendiente de endpoint) |
 
-| Operación                                       | Permiso propuesto               |
-| ----------------------------------------------- | ------------------------------- |
-| `GET /api/productos`, categorías, departamentos | público o `productos:consultar` |
-| `POST/PATCH/DELETE /api/productos`              | `productos:administrar`         |
-| Importación CSV                                 | `productos:importar`            |
-
-Agregar al contrato:
-
-```yaml
-components:
-  securitySchemes:
-    sesion:
-      type: apiKey
-      in: cookie
-      name: sesion
-    bearer:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-```
-
-Y en cada operación protegida:
-
-```yaml
-security:
-  - sesion: []
-  - bearer: []
-x-permiso: productos:administrar
-```
-
-Además, agregar respuestas 401 y 403 con `ErrorModel` (hoy solo hay `default`).
-El frontend usa `credentials: "include"`; si la SPA y la API están en orígenes
-distintos, Productos debe permitir CORS con credenciales y el origen exacto.
+Queda como coordinación con otros grupos: si la vitrina consume Catálogo,
+`ejecu-catalogo-grupo2` debe hacer públicos sus `GET` o usar un token de
+invitado; su `main` actual protege los `GET` con `catalogo:operar`. Además,
+cuando la SPA y la API queden en orígenes distintos hay que configurar CORS con
+credenciales y el origen exacto; el DAS prefiere mismo origen mediante gateway.
 
 El frontend admin necesita conocer el rol/permisos del usuario. Eso viene de
 Identidad (`GET /api/sesiones/actual` o `GET /api/usuarios/{id}`); confirmar que
@@ -440,9 +422,10 @@ Si no se pide en el MVP, dejar constancia de que el admin solo selecciona.
    admin?
 4. ¿Cómo se reactiva un producto dado de baja? ¿`activo` deja de ser `readOnly`
    o se agrega un endpoint?
-5. ¿Qué permisos y auth van a usar? ¿Público el `GET` o protegido? (Para la
-   imagen ya se decidió: `GET` público, `POST`/`DELETE` bajo
-   `productos:administrar`.)
+5. **Respondida en Productos:** JWT con cookie `sesion`/Bearer, `GET` públicos
+   para invitados (productos, catálogos e imagen) y escrituras bajo
+   `productos:administrar`. Pendiente alinear los `GET` de Catálogo si el
+   invitado navega por ese servicio.
 6. ¿La importación CSV la resuelve Productos, Stock o un BFF? ¿Crea productos,
    actualiza o ambos?
 7. ¿Van a exponer `imagen_url`, `imagen_alt` y `formato` en Catálogo
@@ -455,7 +438,7 @@ Si no se pide en el MVP, dejar constancia de que el admin solo selecciona.
 
 1. Acordar `formato` y la propagación de `imagen_url`/`imagen_alt` en Catálogo
    (el ownership de imagen ya está resuelto con la Opción B).
-2. Acordar auth/permisos y si el `GET` es público.
+2. Alinear con Catálogo los `GET` públicos de invitado y CORS.
 3. Agregar búsqueda/paginación/inactivos/reactivación.
 4. Definir importación CSV (Productos + Stock) y si hay dry-run.
 5. Actualizar contrato y regenerar tipos en el frontend.

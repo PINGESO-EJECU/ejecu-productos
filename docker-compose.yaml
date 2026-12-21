@@ -53,8 +53,10 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5130}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5131}
       IMAGENES_DIR: ${IMAGENES_DIR:-/data/imagenes}
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://identidad-dev:8090/.well-known/jwks.json}
+      AUTH_ISSUER: ${AUTH_ISSUER:-http://identidad-dev}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-productos}
       TZ: ${TZ:-America/Santiago}
-      # TODO Hito 2: AUTH_JWKS_URL cuando entre la autenticación JWT.
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -65,6 +67,22 @@ services:
       - imagenes-datos:/data/imagenes
     # Sin healthcheck: el runtime distroless no trae shell, curl ni wget.
     restart: unless-stopped
+
+  # Identidad de desarrollo: emite JWT y publica su JWKS. Solo perfil dev.
+  #   curl "http://127.0.0.1:8090/dev/token?perfil=admin"
+  identidad-dev:
+    image: golang:1.26.12-alpine3.24@sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef
+    profiles: [dev]
+    working_dir: /src/apps/api
+    volumes:
+      - ./apps/api:/src/apps/api:ro
+    environment:
+      AUTH_ISSUER: ${AUTH_ISSUER:-http://identidad-dev}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-productos}
+      GOFLAGS: -buildvcs=false
+    command: [go, run, ./cmd/identidad-dev]
+    ports:
+      - "127.0.0.1:${IDENTIDAD_DEV_PUBLISHED_PORT:-8090}:8090"
 
 volumes:
   postgres-datos:
