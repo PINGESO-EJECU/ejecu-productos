@@ -138,6 +138,18 @@ y es mayor que cero.
 Para dejar de vender usen `permite_venta: false`: el precio no se puede quitar, y
 un `"precio_venta": null` en el `PATCH` se ignora.
 
+### Imágenes
+
+`Producto` expone `imagen_url` (URL absoluta versionada con `?v=<hash>`, o
+`null`) e `imagen_alt` (o `null`). La imagen se sube después de crear el
+producto con `POST /api/productos/{id}/imagen` usando `multipart/form-data`
+(`archivo` JPG/PNG hasta 5 MB y `alt` opcional); se elimina con
+`DELETE /api/productos/{id}/imagen` y se descarga con
+`GET /api/productos/{id}/imagen?v=<hash>`. El `GET` es público y devuelve
+`ETag`/`304` y `X-Content-Type-Options: nosniff`. En el ensamblaje,
+`PUBLIC_BASE_URL` debe ser el origen del gateway sin cambiar el prefijo
+`/api/productos`.
+
 `sku` y `departamento_id` son inmutables: enviarlos en `POST` o `PATCH` devuelve
 `422 unexpected property`.
 

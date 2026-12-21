@@ -194,6 +194,31 @@ func (m *Memoria) Desactivar(_ context.Context, id string) error {
 	return nil
 }
 
+func (m *Memoria) GuardarImagen(_ context.Context, productoID string, imagen ImagenProducto) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	producto, existe := m.productos[productoID]
+	if !existe || !producto.Activo {
+		return ErrProductoNoExiste
+	}
+	copia := imagen
+	producto.Imagen = &copia
+	return nil
+}
+
+func (m *Memoria) EliminarImagen(_ context.Context, productoID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	producto, existe := m.productos[productoID]
+	if !existe || !producto.Activo {
+		return ErrProductoNoExiste
+	}
+	producto.Imagen = nil
+	return nil
+}
+
 func (m *Memoria) ListarDepartamentos(_ context.Context) ([]Departamento, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

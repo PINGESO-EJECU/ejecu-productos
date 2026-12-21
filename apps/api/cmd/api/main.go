@@ -53,8 +53,12 @@ func ejecutar(logger *slog.Logger) error {
 	}
 
 	almacen := store.Nuevo(pool)
-	servicio := service.Nuevo(almacen)
-	manejadores := apiinternal.NuevosManejadoresProductosConServicio(servicio)
+	almacenImagenes, err := store.NuevoAlmacenImagenesLocal(cfg.ImagenesDir)
+	if err != nil {
+		return fmt.Errorf("no se pudo inicializar el almacenamiento de imágenes: %w", err)
+	}
+	servicio := service.Nuevo(almacen, almacenImagenes)
+	manejadores := apiinternal.NuevosManejadoresProductosConServicio(servicio, cfg.PublicBaseURL)
 
 	mux := http.NewServeMux()
 	api := apiinternal.NuevaAPI(mux, version, cfg.Entorno)

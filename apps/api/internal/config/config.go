@@ -11,20 +11,24 @@ import (
 )
 
 const (
-	puertoPorDefecto      = "8080"
-	entornoPorDefecto     = "dev"
-	frontendURLPorDefecto = "http://localhost:5130"
-	tzPorDefecto          = "America/Santiago"
+	puertoPorDefecto        = "8080"
+	entornoPorDefecto       = "dev"
+	frontendURLPorDefecto   = "http://localhost:5130"
+	publicBaseURLPorDefecto = "http://localhost:5131"
+	imagenesDirPorDefecto   = "./datos/imagenes"
+	tzPorDefecto            = "America/Santiago"
 )
 
 // Config agrupa la configuración validada del servicio de productos.
 type Config struct {
-	Puerto      string
-	Entorno     string
-	DatabaseURL string
-	FrontendURL string
-	TZ          string
-	AuthJWKSURL string
+	Puerto        string
+	Entorno       string
+	DatabaseURL   string
+	FrontendURL   string
+	PublicBaseURL string
+	ImagenesDir   string
+	TZ            string
+	AuthJWKSURL   string
 }
 
 // Cargar lee las variables de entorno del proceso, aplica valores por defecto
@@ -50,18 +54,30 @@ func Cargar() (Config, error) {
 		return Config{}, err
 	}
 
+	publicBaseURL, err := leerPublicBaseURL()
+	if err != nil {
+		return Config{}, err
+	}
+
+	imagenesDir := strings.TrimSpace(os.Getenv("IMAGENES_DIR"))
+	if imagenesDir == "" {
+		imagenesDir = imagenesDirPorDefecto
+	}
+
 	tz := strings.TrimSpace(os.Getenv("TZ"))
 	if tz == "" {
 		tz = tzPorDefecto
 	}
 
 	return Config{
-		Puerto:      puerto,
-		Entorno:     entorno,
-		DatabaseURL: databaseURL,
-		FrontendURL: frontendURL,
-		TZ:          tz,
-		AuthJWKSURL: strings.TrimSpace(os.Getenv("AUTH_JWKS_URL")),
+		Puerto:        puerto,
+		Entorno:       entorno,
+		DatabaseURL:   databaseURL,
+		FrontendURL:   frontendURL,
+		PublicBaseURL: publicBaseURL,
+		ImagenesDir:   imagenesDir,
+		TZ:            tz,
+		AuthJWKSURL:   strings.TrimSpace(os.Getenv("AUTH_JWKS_URL")),
 	}, nil
 }
 
@@ -119,4 +135,18 @@ func leerFrontendURL() (string, error) {
 	}
 
 	return raw, nil
+}
+
+func leerPublicBaseURL() (string, error) {
+	raw := strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL"))
+	if raw == "" {
+		return publicBaseURLPorDefecto, nil
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", fmt.Errorf("PUBLIC_BASE_URL inválida %q: debe incluir esquema http/https y host", raw)
+	}
+
+	return strings.TrimRight(raw, "/"), nil
 }

@@ -1,8 +1,14 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"strings"
 	"testing"
 
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/store"
@@ -20,7 +26,32 @@ func puntero[T any](valor T) *T {
 }
 
 func nuevoServicio() *Servicio {
-	return Nuevo(store.NuevaMemoria())
+	return Nuevo(store.NuevaMemoria(), store.NuevaMemoriaImagenes())
+}
+
+func nuevoServicioConImagenes() (*Servicio, *store.MemoriaImagenes) {
+	imagenes := store.NuevaMemoriaImagenes()
+	return Nuevo(store.NuevaMemoria(), imagenes), imagenes
+}
+
+func imagenDePrueba(t *testing.T, formato string) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 255, G: 0, B: 0, A: 255})
+	var buf bytes.Buffer
+	var err error
+	switch formato {
+	case "png":
+		err = png.Encode(&buf, img)
+	case "jpeg":
+		err = jpeg.Encode(&buf, img, nil)
+	default:
+		t.Fatalf("formato de prueba desconocido: %s", formato)
+	}
+	if err != nil {
+		t.Fatalf("no se pudo generar la imagen de prueba: %v", err)
+	}
+	return buf.Bytes()
 }
 
 func productoDePrueba(departamento string) store.NuevoProducto {
@@ -281,6 +312,116 @@ func TestObtenerYDesactivar(t *testing.T) {
 		servicio := nuevoServicio()
 		if err := servicio.Desactivar(ctx, uuidInexistente); !errors.Is(err, store.ErrProductoNoExiste) {
 			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+	})
+}
+
+func TestImagenes(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("subir, reemplazar y eliminar imagen", func(t *testing.T) {
+		servicio, imagenes := nuevoServicioConImagenes()
+		creado, err := servicio.Crear(ctx, productoDePrueba(departamentoBebidas))
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if creado.Imagen != nil {
+			t.Fatalf("un producto nuevo no debería tener imagen: %+v", creado.Imagen)
+		}
+
+		png := imagenDePrueba(t, "png")
+		conPNG, err := servicio.SubirImagen(ctx, creado.ID, png, "  Café molido  ")
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+		if conPNG.Imagen == nil {
+			t.Fatal("esperaba imagen principal")
+		}
+		if conPNG.Imagen.ContentType != "image/png" || conPNG.Imagen.Tamano != int64(len(png)) {
+			t.Fatalf("metadata inesperada: %+v", conPNG.Imagen)
+		}
+		if conPNG.Imagen.Alt != "Café molido" || len(conPNG.Imagen.Hash) != 64 {
+			t.Fatalf("alt o hash inesperados: %+v", conPNG.Imagen)
+		}
+		if !strings.HasPrefix(conPNG.Imagen.Clave, "productos/"+creado.ID+"/") || !strings.HasSuffix(conPNG.Imagen.Clave, ".png") {
+			t.Fatalf("clave inesperada: %q", conPNG.Imagen.Clave)
+		}
+		claveVieja := conPNG.Imagen.Clave
+
+		imagen, datos, err := servicio.ObtenerImagen(ctx, creado.ID)
+		if err != nil || imagen.Clave != claveVieja || !bytes.Equal(datos, png) {
+			t.Fatalf("obtener imagen inesperado: imagen=%+v err=%v", imagen, err)
+		}
+
+		jpg := imagenDePrueba(t, "jpeg")
+		conJPEG, err := servicio.SubirImagen(ctx, creado.ID, jpg, "")
+		if err != nil {
+			t.Fatalf("error inesperado al reemplazar: %v", err)
+		}
+		if conJPEG.Imagen == nil || conJPEG.Imagen.ContentType != "image/jpeg" || !strings.HasSuffix(conJPEG.Imagen.Clave, ".jpg") {
+			t.Fatalf("imagen reemplazada inesperada: %+v", conJPEG.Imagen)
+		}
+		if _, err := imagenes.Leer(ctx, claveVieja); !errors.Is(err, store.ErrImagenNoExiste) {
+			t.Fatalf("la imagen anterior debería haberse borrado, obtuve %v", err)
+		}
+		_, datos, err = servicio.ObtenerImagen(ctx, creado.ID)
+		if err != nil || !bytes.Equal(datos, jpg) {
+			t.Fatalf("la imagen nueva no coincide, err=%v", err)
+		}
+
+		if err := servicio.EliminarImagen(ctx, creado.ID); err != nil {
+			t.Fatalf("error inesperado al eliminar: %v", err)
+		}
+		actualizado, err := servicio.Obtener(ctx, creado.ID)
+		if err != nil || actualizado.Imagen != nil {
+			t.Fatalf("el producto debería quedar sin imagen: %+v err=%v", actualizado.Imagen, err)
+		}
+		if _, _, err := servicio.ObtenerImagen(ctx, creado.ID); !errors.Is(err, store.ErrImagenNoExiste) {
+			t.Fatalf("esperaba ErrImagenNoExiste, obtuve %v", err)
+		}
+		if err := servicio.EliminarImagen(ctx, creado.ID); err != nil {
+			t.Fatalf("eliminar sin imagen debería ser idempotente: %v", err)
+		}
+	})
+
+	t.Run("producto inexistente", func(t *testing.T) {
+		servicio := nuevoServicio()
+		if _, err := servicio.SubirImagen(ctx, uuidInexistente, imagenDePrueba(t, "png"), ""); !errors.Is(err, store.ErrProductoNoExiste) {
+			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+		if _, _, err := servicio.ObtenerImagen(ctx, uuidInexistente); !errors.Is(err, store.ErrProductoNoExiste) {
+			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+		if err := servicio.EliminarImagen(ctx, uuidInexistente); !errors.Is(err, store.ErrProductoNoExiste) {
+			t.Fatalf("esperaba ErrProductoNoExiste, obtuve %v", err)
+		}
+	})
+
+	t.Run("validaciones de archivo", func(t *testing.T) {
+		servicio := nuevoServicio()
+		creado, err := servicio.Crear(ctx, productoDePrueba(departamentoBebidas))
+		if err != nil {
+			t.Fatalf("error inesperado: %v", err)
+		}
+
+		casos := []struct {
+			nombre    string
+			contenido []byte
+			alt       string
+			esperado  error
+		}{
+			{"vacía", nil, "", store.ErrImagenInvalida},
+			{"texto", []byte("no es una imagen"), "", store.ErrImagenTipoNoSoportado},
+			{"png truncado", []byte("\x89PNG\r\n\x1a\n"), "", store.ErrImagenInvalida},
+			{"demasiado grande", make([]byte, MaxImagenBytes+1), "", store.ErrImagenMuyGrande},
+			{"alt demasiado largo", imagenDePrueba(t, "png"), strings.Repeat("a", 201), store.ErrImagenAltMuyLarga},
+		}
+		for _, caso := range casos {
+			t.Run(caso.nombre, func(t *testing.T) {
+				if _, err := servicio.SubirImagen(ctx, creado.ID, caso.contenido, caso.alt); !errors.Is(err, caso.esperado) {
+					t.Fatalf("esperaba %v, obtuve %v", caso.esperado, err)
+				}
+			})
 		}
 	})
 }

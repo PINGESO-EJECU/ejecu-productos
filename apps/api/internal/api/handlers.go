@@ -4,28 +4,42 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"strings"
 
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/service"
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/store"
 	"github.com/danielgtaylor/huma/v2"
 )
 
+const baseURLPorDefecto = "http://localhost:5131"
+
 // ManejadoresProductos traduce HTTP a llamadas del servicio. No guarda estado
 // ni conoce SQL: la persistencia vive en store.
 type ManejadoresProductos struct {
 	servicio service.ServicioProductos
+	baseURL  string
 }
 
 // NuevosManejadoresProductos mantiene el constructor histórico para
-// cmd/codegen y mientras Eduardo no cablee el store de PostgreSQL. Usa el
-// almacén en memoria.
+// cmd/codegen y mientras Eduardo no cablee el store de PostgreSQL. Usa los
+// almacenes en memoria.
 func NuevosManejadoresProductos() *ManejadoresProductos {
-	return NuevosManejadoresProductosConServicio(service.Nuevo(store.NuevaMemoria()))
+	return NuevosManejadoresProductosConServicio(
+		service.Nuevo(store.NuevaMemoria(), store.NuevaMemoriaImagenes()),
+		baseURLPorDefecto,
+	)
 }
 
-// NuevosManejadoresProductosConServicio inyecta el servicio real.
-func NuevosManejadoresProductosConServicio(servicio service.ServicioProductos) *ManejadoresProductos {
-	return &ManejadoresProductos{servicio: servicio}
+// NuevosManejadoresProductosConServicio inyecta el servicio real y la URL
+// pública con la que se construyen las URLs de las imágenes.
+func NuevosManejadoresProductosConServicio(servicio service.ServicioProductos, baseURL string) *ManejadoresProductos {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		baseURL = baseURLPorDefecto
+	}
+	return &ManejadoresProductos{servicio: servicio, baseURL: baseURL}
 }
 
 // crear implementa POST /api/productos. El SKU lo genera el store a partir del
@@ -46,7 +60,7 @@ func (m *ManejadoresProductos) crear(ctx context.Context, input *CrearProductoIn
 	}
 	return &CrearProductoOutput{
 		Location: "/api/productos/" + producto.ID,
-		Body:     productoDesdeDominio(producto),
+		Body:     m.productoDesdeDominio(producto),
 	}, nil
 }
 
@@ -69,7 +83,7 @@ func (m *ManejadoresProductos) listar(ctx context.Context, input *ListarProducto
 
 	dtos := make([]Producto, 0, len(productos))
 	for _, producto := range productos {
-		dtos = append(dtos, productoDesdeDominio(producto))
+		dtos = append(dtos, m.productoDesdeDominio(producto))
 	}
 	return &ListarProductosOutput{
 		Body: ListarProductosBody{
@@ -85,7 +99,7 @@ func (m *ManejadoresProductos) obtener(ctx context.Context, input *ObtenerProduc
 	if err != nil {
 		return nil, errorDeDominio(err)
 	}
-	return &ObtenerProductoOutput{Body: productoDesdeDominio(producto)}, nil
+	return &ObtenerProductoOutput{Body: m.productoDesdeDominio(producto)}, nil
 }
 
 // actualizar implementa PATCH /api/productos/{id}. El SKU y el departamento no
@@ -103,7 +117,7 @@ func (m *ManejadoresProductos) actualizar(ctx context.Context, input *Actualizar
 	if err != nil {
 		return nil, errorDeDominio(err)
 	}
-	return &ActualizarProductoOutput{Body: productoDesdeDominio(producto)}, nil
+	return &ActualizarProductoOutput{Body: m.productoDesdeDominio(producto)}, nil
 }
 
 // eliminar implementa DELETE /api/productos/{id} como baja lógica.
@@ -114,7 +128,83 @@ func (m *ManejadoresProductos) eliminar(ctx context.Context, input *EliminarProd
 	return nil, nil
 }
 
-func productoDesdeDominio(producto store.Producto) Producto {
+func (m *ManejadoresProductos) subirImagen(ctx context.Context, input *SubirImagenProductoInput) (*SubirImagenProductoOutput, error) {
+	formulario := input.RawBody.Data()
+	if formulario == nil {
+		return nil, huma.Error400BadRequest("No se pudo leer el formulario de la imagen.")
+	}
+	archivo := formulario.Archivo
+	if !archivo.IsSet {
+		return nil, huma.Error422UnprocessableEntity(
+			"Falta el archivo de la imagen.",
+			&huma.ErrorDetail{Location: "body.archivo", Message: "El archivo es obligatorio."},
+		)
+	}
+	if archivo.File != nil {
+		defer func() { _ = archivo.Close() }()
+	}
+
+	if archivo.Size > service.MaxImagenBytes {
+		return nil, errorDeDominio(store.ErrImagenMuyGrande)
+	}
+	contenido, err := io.ReadAll(io.LimitReader(archivo, service.MaxImagenBytes+1))
+	if err != nil {
+		return nil, huma.Error500InternalServerError("No se pudo leer la imagen.")
+	}
+
+	producto, err := m.servicio.SubirImagen(ctx, input.ID, contenido, formulario.Alt)
+	if err != nil {
+		return nil, errorDeDominio(err)
+	}
+	return &SubirImagenProductoOutput{Body: m.productoDesdeDominio(producto)}, nil
+}
+
+func (m *ManejadoresProductos) eliminarImagen(ctx context.Context, input *EliminarImagenProductoInput) (*struct{}, error) {
+	if err := m.servicio.EliminarImagen(ctx, input.ID); err != nil {
+		return nil, errorDeDominio(err)
+	}
+	return nil, nil
+}
+
+func (m *ManejadoresProductos) obtenerImagen(ctx context.Context, input *ObtenerImagenProductoInput) (*ObtenerImagenProductoOutput, error) {
+	imagen, datos, err := m.servicio.ObtenerImagen(ctx, input.ID)
+	if err != nil {
+		return nil, errorDeDominio(err)
+	}
+
+	etag := `"` + imagen.Hash + `"`
+	cacheControl := "public, max-age=60"
+	if input.Version == imagen.Hash {
+		cacheControl = "public, max-age=31536000, immutable"
+	}
+	if coincideETag(input.IfNoneMatch, etag) {
+		return nil, huma.ErrorWithHeaders(huma.Status304NotModified(), http.Header{
+			"ETag":                   {etag},
+			"Cache-Control":          {cacheControl},
+			"X-Content-Type-Options": {"nosniff"},
+		})
+	}
+
+	return &ObtenerImagenProductoOutput{
+		CacheControl:        cacheControl,
+		ETag:                etag,
+		ContentType:         imagen.ContentType,
+		XContentTypeOptions: "nosniff",
+		Body:                datos,
+	}, nil
+}
+
+func coincideETag(cabecera, etag string) bool {
+	for _, parte := range strings.Split(cabecera, ",") {
+		valor := strings.TrimSpace(parte)
+		if valor == "*" || valor == etag {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *ManejadoresProductos) productoDesdeDominio(producto store.Producto) Producto {
 	dto := Producto{
 		ID:             producto.ID,
 		SKU:            producto.SKU,
@@ -132,6 +222,14 @@ func productoDesdeDominio(producto store.Producto) Producto {
 	if producto.PrecioVenta != nil {
 		precio := *producto.PrecioVenta
 		dto.PrecioVenta = &precio
+	}
+	if producto.Imagen != nil {
+		url := m.baseURL + "/api/productos/" + producto.ID + "/imagen?v=" + producto.Imagen.Hash
+		dto.ImagenURL = &url
+		if producto.Imagen.Alt != "" {
+			alt := producto.Imagen.Alt
+			dto.ImagenAlt = &alt
+		}
 	}
 	return dto
 }
@@ -154,6 +252,22 @@ func errorDeDominio(err error) error {
 		)
 	case errors.Is(err, store.ErrSKUConflicto):
 		return huma.Error500InternalServerError("No se pudo generar el SKU.")
+	case errors.Is(err, store.ErrImagenNoExiste):
+		return huma.Error404NotFound("Imagen no encontrada.")
+	case errors.Is(err, store.ErrImagenMuyGrande):
+		return huma.NewError(http.StatusRequestEntityTooLarge, "La imagen supera el tamaño máximo de 5 MB.")
+	case errors.Is(err, store.ErrImagenTipoNoSoportado):
+		return huma.Error415UnsupportedMediaType("Formato de imagen no soportado. Usa JPG o PNG.")
+	case errors.Is(err, store.ErrImagenInvalida):
+		return huma.Error422UnprocessableEntity("La imagen no es válida.")
+	case errors.Is(err, store.ErrImagenAltMuyLarga):
+		return huma.Error422UnprocessableEntity(
+			"El texto alternativo es demasiado largo.",
+			&huma.ErrorDetail{
+				Location: "body.alt",
+				Message:  "El texto alternativo admite como máximo 200 caracteres.",
+			},
+		)
 	}
 
 	var categoriasInexistentes *store.CategoriasInexistentesError

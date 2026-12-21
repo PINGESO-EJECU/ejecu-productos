@@ -85,6 +85,8 @@ export const handlers = [
       departamento_id: datos.departamento_id,
       nombre: datos.nombre,
       descripcion: datos.descripcion,
+      imagen_url: null,
+      imagen_alt: null,
       categoria_ids: datos.categoria_ids,
       costo_unitario: datos.costo_unitario,
       precio_venta: datos.precio_venta ?? null,
