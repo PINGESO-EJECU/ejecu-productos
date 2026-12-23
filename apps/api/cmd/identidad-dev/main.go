@@ -4,7 +4,7 @@
 // producción: apps/api/Dockerfile compila solo ./cmd/api.
 //
 //	GET /.well-known/jwks.json             JWKS para AUTH_JWKS_URL
-//	GET /dev/token?perfil=admin|operacion  JWT de una hora, en texto plano
+//	GET /dev/token?perfil=admin|sin-permisos  JWT de una hora, en texto plano
 package main
 
 import (
@@ -48,7 +48,7 @@ func manejador(emisor *emisorprueba.Emisor, audiencia string) http.Handler {
 		}
 		token, err := emisor.TokenDePerfil(perfil, audiencia)
 		if err != nil {
-			http.Error(w, "perfil desconocido: usa admin, operacion o sin-permisos", http.StatusBadRequest)
+			http.Error(w, "perfil desconocido: usa admin o sin-permisos", http.StatusBadRequest)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
