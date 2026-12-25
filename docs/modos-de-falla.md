@@ -24,7 +24,7 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Imagen demasiado grande | Handler + service (`MaxImagenBytes`) | `413` | `POST` de archivo de más de 5 MB |
 | Dos subidas simultáneas al mismo producto | Upsert de metadata + limpieza best-effort | Última gana; puede quedar archivo huérfano | Anotado abajo; no bloquea la operación |
 | Escritura sin token o token inválido | Middleware `autorizar` + validador JWT | `401` | Matriz en `acceso_test.go` (sin token, expirado, otra llave, otra audiencia) |
-| Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `operacion` y `sin-permisos` en `acceso_test.go` |
+| Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `sin-permisos` y token con otro permiso en `acceso_test.go` |
 | `GET` de invitado | Operaciones sin `x-permiso` | `200` sin token | `GET` de productos, catálogos e imagen en `acceso_test.go` |
 | Vender con `permite_venta=false` | Service del flujo de venta (fuera de este servicio) | Lo define ventas; no se usa `409` | Cuando exista el endpoint de venta |
 
@@ -226,9 +226,9 @@ pero sin `productos:administrar`. También puede intentar leer como invitado.
   y no loguean el token.
 
 **Cómo se verifica.** `internal/api/acceso_test.go` prueba la matriz de
-perfiles (`admin`, `operacion`, `sin-permisos`), tokens expirados, firma de otra
-llave, otra audiencia, token mal formado, cookie `sesion`, falla cerrada sin
-validador, JWKS caído y los `GET` públicos de invitado.
+perfiles (`admin`, `sin-permisos` y token con otro permiso), tokens expirados,
+firma de otra llave, otra audiencia, token mal formado, cookie `sesion`, falla
+cerrada sin validador, JWKS caído y los `GET` públicos de invitado.
 
 ## Esquema actual
 
