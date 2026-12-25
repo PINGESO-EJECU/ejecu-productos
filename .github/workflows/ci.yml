@@ -145,7 +145,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -177,25 +176,45 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-      - name: buenas practicas de imagen (dockle)
+      - name: buenas practicas de imagen de la api (dockle)
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock goodwithtech/dockle:${DOCKLE_VERSION} --exit-code 1 --exit-level warn api:ci
 
+      - name: buenas practicas de imagen de migraciones (dockle)
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock goodwithtech/dockle:${DOCKLE_VERSION} --exit-code 1 --exit-level warn migrate:ci
+
+  publicar:
+    needs: imagen
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: calcular tag corto
+        id: vars
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: construir imagen de la api
+        run: docker build --pull -f apps/api/Dockerfile --build-arg VERSION=${{ steps.vars.outputs.short_sha }} -t api:ci .
+
+      - name: construir imagen de migraciones
+        run: docker build --pull -f apps/api/Dockerfile.migrate -t migrate:ci .
+
       - name: iniciar sesión en GHCR
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.DOCKER_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: publicar imagen de la api
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: |
           docker tag api:ci "${{ env.IMAGE_API }}:${{ steps.vars.outputs.short_sha }}"
           docker push "${{ env.IMAGE_API }}:${{ steps.vars.outputs.short_sha }}"
 
       - name: publicar imagen de migraciones
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: |
           docker tag migrate:ci "${{ env.IMAGE_MIGRATE }}:${{ steps.vars.outputs.short_sha }}"
           docker push "${{ env.IMAGE_MIGRATE }}:${{ steps.vars.outputs.short_sha }}"
