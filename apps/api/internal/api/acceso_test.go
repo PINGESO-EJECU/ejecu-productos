@@ -29,7 +29,7 @@ type validadorPermisivo struct{}
 func (validadorPermisivo) Validar(context.Context, string) (autenticacion.Identidad, error) {
 	return autenticacion.Identidad{
 		Sujeto:   "00000000-0000-4000-8000-000000000001",
-		Permisos: []string{permisoAdministrar, "productos:operar"},
+		Permisos: []string{permisoAdministrar},
 	}, nil
 }
 
@@ -157,7 +157,7 @@ func TestAccesoEscrituras(t *testing.T) {
 	}
 	tokens := map[string]string{
 		"admin":               firmar(t, emisor, "admin"),
-		"operacion":           firmar(t, emisor, "operacion"),
+		"otro permiso":        firmarCon(emisor.Token(emisorprueba.Sujetos["sin-permisos"], audienciaPrueba, []string{"catalogo:operar"}, time.Hour)),
 		"sin-permisos":        firmar(t, emisor, "sin-permisos"),
 		"sin token":           "",
 		"token expirado":      firmarCon(emisor.Token(emisorprueba.Sujetos["admin"], audienciaPrueba, emisorprueba.Perfiles["admin"], -time.Minute)),
@@ -280,17 +280,45 @@ func TestContratoDeclaraSeguridadYPermisos(t *testing.T) {
 	if doc.Components.SecuritySchemes["cookieAuth"] == nil || doc.Components.SecuritySchemes["bearerAuth"] == nil {
 		t.Fatal("faltan los securitySchemes cookieAuth/bearerAuth")
 	}
-	if got := doc.Paths["/api/productos"].Post.Extensions["x-permiso"]; got != permisoAdministrar {
-		t.Fatalf("x-permiso de POST /api/productos = %v, esperaba %q", got, permisoAdministrar)
+
+	operacionesPorRuta := map[string]map[string]bool{
+		"/api/productos":             {http.MethodGet: false, http.MethodPost: true},
+		"/api/productos/{id}":        {http.MethodGet: false, http.MethodPatch: true, http.MethodDelete: true},
+		"/api/productos/{id}/imagen": {http.MethodGet: false, http.MethodPost: true, http.MethodDelete: true},
+		"/api/departamentos":         {http.MethodGet: false},
+		"/api/categorias":            {http.MethodGet: false},
 	}
-	if got := doc.Paths["/api/productos"].Get.Extensions["x-permiso"]; got != nil {
-		t.Fatalf("GET /api/productos debe ser público, x-permiso = %v", got)
-	}
-	if got := doc.Paths["/api/productos/{id}/imagen"].Get.Extensions["x-permiso"]; got != nil {
-		t.Fatalf("GET imagen debe ser público, x-permiso = %v", got)
-	}
-	if got := doc.Paths["/api/productos/{id}/imagen"].Post.Extensions["x-permiso"]; got != permisoAdministrar {
-		t.Fatalf("x-permiso de POST imagen = %v, esperaba %q", got, permisoAdministrar)
+
+	for ruta, metodos := range operacionesPorRuta {
+		item := doc.Paths[ruta]
+		if item == nil {
+			t.Fatalf("falta ruta %s en OpenAPI", ruta)
+		}
+		for metodo, debeProteger := range metodos {
+			op := item.Get
+			switch metodo {
+			case http.MethodPost:
+				op = item.Post
+			case http.MethodPatch:
+				op = item.Patch
+			case http.MethodDelete:
+				op = item.Delete
+			}
+			if op == nil {
+				t.Fatalf("falta operación %s %s en OpenAPI", metodo, ruta)
+			}
+			permiso := op.Extensions["x-permiso"]
+			if debeProteger {
+				if permiso != permisoAdministrar {
+					t.Errorf("%s %s: x-permiso = %v, esperaba %q", metodo, ruta, permiso, permisoAdministrar)
+				}
+				if op.Responses["401"] == nil || op.Responses["403"] == nil {
+					t.Errorf("%s %s: debe declarar respuestas 401 y 403", metodo, ruta)
+				}
+			} else if permiso != nil {
+				t.Errorf("%s %s debe ser público, x-permiso = %v", metodo, ruta, permiso)
+			}
+		}
 	}
 }
 

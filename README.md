@@ -20,7 +20,7 @@ imagen principal de producto, configuración, observabilidad y CI.
 - `config.Cargar()` fail-fast, logs JSON con `X-Request-Id`, `/healthz` y
   `/readyz`, y errores RFC 9457.
 - Contrato OpenAPI generado desde los structs de Huma y validado con `oasdiff`.
-- Levanta con `docker compose up -d --build` (PostgreSQL + `migrate` + API).
+- Levanta con `docker compose --profile dev up -d --build` (PostgreSQL + `migrate` + API + `identidad-dev`).
 - Autenticación JWT contra el JWKS de Identidad (`AUTH_JWKS_URL`), con cookie
   `sesion` o `Authorization: Bearer`. Los `GET` de productos, catálogos e
   imágenes son públicos para invitados; las escrituras exigen
@@ -179,10 +179,23 @@ curl -s http://localhost:8080/api/docs -o /dev/null -w '%{http_code}\n'
 
 ## Cómo levantar todo con Docker Compose
 
+El flujo local usa el perfil `dev` para levantar también `identidad-dev` (el
+emisor JWT/JWKS de desarrollo). Sin `--profile dev`, `identidad-dev` no arranca
+y, como el servicio falla cerrado, todas las escrituras (`POST`/`PATCH`/`DELETE`)
+devuelven `401`:
+
 ```bash
 cp .env.example .env        # completar POSTGRES_PASSWORD
-docker compose up -d --build
+docker compose --profile dev up -d --build
 docker compose ps
+```
+
+Obtener un token de prueba para escrituras (`POST`/`PATCH`/`DELETE`):
+
+```bash
+TOKEN=$(curl -s "http://127.0.0.1:8090/dev/token?perfil=admin")
+curl -i -X DELETE -H "Authorization: Bearer $TOKEN" \
+  http://127.0.0.1:5131/api/productos/<uuid>
 ```
 
 | Servicio | URL / rol |

@@ -207,6 +207,19 @@ El detalle completo está en
 - **Escrituras:** `POST/PATCH/DELETE` de productos e imágenes exigen
   `productos:administrar`. Cada operación declara `x-permiso` y `401`/`403` en
   el contrato; sin validador o sin token responde `401` (falla cerrado).
+- **Por qué `security` no va por operación en v1:** `components.securitySchemes`
+  declara `cookieAuth` y `bearerAuth`, pero agregar `security:` por operación
+  sobre rutas existentes sin `security:` dispara el error
+  `api-security-anonymous-access-removed` en `oasdiff breaking` contra `main`.
+  Según el DAS (§1 y §2), el pipeline no se relaja ni se rompe `v1`: queda
+  documentado en `x-permiso`/`401`/`403` en `v1`, y `security:` por operación
+  entra solo si se publica `/api/v2`.
+- **Eliminación de `productos:operar`:** se descartó mantener un permiso
+  `productos:operar` porque todos los `GET` actuales son públicos para
+  invitados y todas las escrituras son administrativas (`productos:administrar`),
+  de modo que ninguna operación del servicio lo exige. Si más adelante se
+  agrega una operación no administrativa (por ejemplo importación CSV), se
+  incorporará su permiso específico junto con el endpoint.
 - `cmd/identidad-dev` sirve un JWKS y tokens de prueba solo en desarrollo.
 - `ejecu-catalogo-grupo2` todavía protege sus `GET` con `catalogo:operar`; si
   el invitado navega la vitrina a través de Catálogo, ese grupo debe hacer

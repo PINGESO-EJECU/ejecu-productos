@@ -33,9 +33,8 @@ type ValidadorToken interface {
 	Validar(ctx context.Context, token string) (Identidad, error)
 }
 
-// claims sigue el formato que propone Stock en su docs/integracion.md: los
-// permisos van explícitos en `permisos` (productos:administrar no implica
-// productos:operar).
+// claims sigue el formato de Identidad del curso: los permisos van explícitos en
+// `permisos`.
 type claims struct {
 	Permisos []string `json:"permisos"`
 	jwt.RegisteredClaims

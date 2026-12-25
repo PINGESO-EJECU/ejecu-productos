@@ -16,18 +16,16 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// Perfiles de prueba y sus permisos. Los permisos son explícitos:
-// productos:administrar no implica productos:operar.
+// Perfiles de prueba y sus permisos. En Productos solo existe
+// productos:administrar para las escrituras; los GET son públicos.
 var Perfiles = map[string][]string{
 	"admin":        {"productos:administrar"},
-	"operacion":    {"productos:operar"},
 	"sin-permisos": {},
 }
 
 // Sujetos fijos por perfil, para que los reportes sean deterministas.
 var Sujetos = map[string]string{
 	"admin":        "a0000000-0000-4000-8000-000000000001",
-	"operacion":    "a0000000-0000-4000-8000-000000000002",
 	"sin-permisos": "a0000000-0000-4000-8000-000000000003",
 }
 
