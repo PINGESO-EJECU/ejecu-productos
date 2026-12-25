@@ -10,14 +10,13 @@ RUN go mod download && go mod verify
 COPY apps/api/ ./
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/migrate ./cmd/migrate
 
-# Etapa 2: ejecutar migraciones sin toolchain ni acceso a internet
-FROM alpine:3.23.7@sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63
+# Etapa 2: ejecutar migraciones sin toolchain, shell ni acceso a internet
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c3b2334a9eb05452266bd4697864a8c8ef0ef71e5e6480d7f92868329
 
 WORKDIR /app
-RUN addgroup -S nonroot && adduser -S -G nonroot nonroot
-COPY --from=build /out/migrate /usr/local/bin/migrate
-COPY apps/api/db/migrations /app/db/migrations
+COPY --from=build --chown=nonroot:nonroot /out/migrate /migrate
+COPY --chown=nonroot:nonroot apps/api/db/migrations /app/db/migrations
 
 USER nonroot:nonroot
-ENTRYPOINT ["/usr/local/bin/migrate"]
+ENTRYPOINT ["/migrate"]
 CMD ["-dir", "/app/db/migrations", "up"]
