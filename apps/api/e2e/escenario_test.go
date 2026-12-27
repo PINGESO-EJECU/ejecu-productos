@@ -48,6 +48,7 @@ const (
 // protección y se verifica que falla (ver docs/modos-de-falla.md).
 func TestEscenarioProductos(t *testing.T) {
 	reiniciarDatos(t)
+	tokenAdmin = tokenDe(t, "admin")
 
 	r := &reporte{}
 	r.linea("# Escenario e2e: productos contra PostgreSQL real")
@@ -345,9 +346,25 @@ func (p problema) ubicaciones() string {
 
 var cliente = &http.Client{Timeout: 10 * time.Second}
 
-// pedirJSON hace una petición a la API, decodifica la respuesta en destino
-// (si no es nil y hay cuerpo) y devuelve el código de estado.
+// tokenAdmin es el token con productos:administrar que usan las escrituras del
+// escenario. Se firma al inicio de TestEscenarioProductos.
+var tokenAdmin string
+
+// pedirJSON hace una petición como administrador: las escrituras llevan
+// tokenAdmin y los GET van sin token, porque son públicos.
 func pedirJSON(t *testing.T, metodo, ruta string, cuerpo any, destino any) int {
+	t.Helper()
+	token := ""
+	if metodo != http.MethodGet {
+		token = tokenAdmin
+	}
+	return pedirComo(t, token, metodo, ruta, cuerpo, destino)
+}
+
+// pedirComo hace una petición con el token indicado ("" = sin token),
+// decodifica la respuesta en destino (si no es nil y hay cuerpo) y devuelve el
+// código de estado.
+func pedirComo(t *testing.T, token, metodo, ruta string, cuerpo any, destino any) int {
 	t.Helper()
 
 	var lector io.Reader
@@ -367,6 +384,9 @@ func pedirJSON(t *testing.T, metodo, ruta string, cuerpo any, destino any) int {
 	}
 	if cuerpo != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
 	resp, err := cliente.Do(req)

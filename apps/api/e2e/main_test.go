@@ -15,6 +15,10 @@
 // del compose lo tiene). La prueba crea y borra su propia base, productos_e2e:
 // no toca la base indicada en la URL.
 //
+// La API exige JWT en las escrituras: la prueba levanta un emisor de prueba
+// (internal/autenticacion/emisorprueba) que sirve su JWKS, como lo haría el
+// servicio de Identidad, y firma los tokens que usan los escenarios.
+//
 // Si E2E_COVERDIR está definida (ruta absoluta), la API compilada con -cover
 // deja ahí su cobertura: se le pasa como GOCOVERDIR solo a ese proceso, porque
 // go test puede reemplazar GOCOVERDIR en el entorno del binario de prueba.
@@ -26,6 +30,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -37,6 +42,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/autenticacion/emisorprueba"
 )
 
 // baseE2E es la base que crea y borra cada corrida.
@@ -47,6 +54,16 @@ var urlAPI string
 
 // urlBase es la conexión a la base de la corrida, para reiniciar datos.
 var urlBase string
+
+// Emisor y audiencia de los tokens de prueba. La API los recibe como
+// AUTH_ISSUER y AUTH_AUDIENCE y rechaza tokens con otros valores.
+const (
+	emisorE2E    = "http://identidad-e2e"
+	audienciaE2E = "productos"
+)
+
+// emisor firma los tokens de los escenarios; su JWKS lo sirve TestMain.
+var emisor *emisorprueba.Emisor
 
 func TestMain(m *testing.M) {
 	os.Exit(ejecutar(m))
@@ -94,7 +111,22 @@ func ejecutar(m *testing.M) int {
 		return 1
 	}
 
-	api, err := arrancarAPI(ctx, binAPI, dbURL, filepath.Join(dir, "api.log"))
+	// Identidad de prueba: firma tokens y sirve su JWKS. La API lo consulta por
+	// AUTH_JWKS_URL, igual que consultaría al servicio de Identidad real.
+	emisor, err = emisorprueba.Nuevo(emisorE2E)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: no se pudo crear el emisor de prueba:", err)
+		return 1
+	}
+	jwks := httptest.NewServer(emisor)
+	defer jwks.Close()
+
+	api, err := arrancarAPI(ctx, binAPI, configAPI{
+		dbURL:       dbURL,
+		jwksURL:     jwks.URL + "/.well-known/jwks.json",
+		imagenesDir: filepath.Join(dir, "imagenes"),
+		logs:        filepath.Join(dir, "api.log"),
+	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: la API no arrancó:", err)
 		return 1
@@ -182,31 +214,47 @@ func migrar(ctx context.Context, binMigrate, dbURL string) error {
 
 // procesoAPI es la API corriendo como proceso aparte.
 type procesoAPI struct {
-	cmd    *exec.Cmd
-	url    string
-	logs   string
-	unaVez sync.Once
+	cmd     *exec.Cmd
+	url     string
+	logs    string
+	termino chan struct{} // se cierra cuando el proceso termina
+	unaVez  sync.Once
+}
+
+// configAPI es lo que cambia en cada corrida para levantar la API.
+type configAPI struct {
+	dbURL       string
+	jwksURL     string
+	imagenesDir string
+	logs        string
 }
 
 // arrancarAPI levanta la API en un puerto libre y espera a que /readyz dé 200.
-func arrancarAPI(ctx context.Context, binAPI, dbURL, archivoLogs string) (*procesoAPI, error) {
+func arrancarAPI(ctx context.Context, binAPI string, c configAPI) (*procesoAPI, error) {
 	puerto, err := puertoLibre()
 	if err != nil {
 		return nil, err
 	}
+	urlBaseAPI := "http://127.0.0.1:" + strconv.Itoa(puerto)
 
-	logs, err := os.Create(archivoLogs)
+	logs, err := os.Create(c.logs)
 	if err != nil {
 		return nil, err
 	}
 
 	cmd := exec.Command(binAPI)
-	// Los valores al final reemplazan a los heredados del entorno.
+	// Los valores al final reemplazan a los heredados del entorno (por ejemplo,
+	// los de un .env cargado con set -a), así la prueba no depende de ellos.
 	cmd.Env = append(os.Environ(),
 		"API_PORT="+strconv.Itoa(puerto),
 		"API_ENV=test",
-		"DATABASE_URL="+dbURL,
+		"DATABASE_URL="+c.dbURL,
 		"FRONTEND_URL=http://localhost:5130",
+		"PUBLIC_BASE_URL="+urlBaseAPI,
+		"IMAGENES_DIR="+c.imagenesDir,
+		"AUTH_JWKS_URL="+c.jwksURL,
+		"AUTH_ISSUER="+emisorE2E,
+		"AUTH_AUDIENCE="+audienciaE2E,
 		"TZ=UTC",
 	)
 	if dir := dirCobertura(); dir != "" {
@@ -220,13 +268,20 @@ func arrancarAPI(ctx context.Context, binAPI, dbURL, archivoLogs string) (*proce
 	}
 
 	api := &procesoAPI{
-		cmd:  cmd,
-		url:  "http://127.0.0.1:" + strconv.Itoa(puerto),
-		logs: archivoLogs,
+		cmd:     cmd,
+		url:     urlBaseAPI,
+		logs:    c.logs,
+		termino: make(chan struct{}),
 	}
+	// Un solo Wait por proceso: los demás esperan a que se cierre termino.
+	go func() {
+		_ = cmd.Wait()
+		close(api.termino)
+	}()
+
 	if err := api.esperarLista(ctx, 20*time.Second); err != nil {
 		api.detener()
-		contenido, _ := os.ReadFile(archivoLogs)
+		contenido, _ := os.ReadFile(c.logs)
 		return nil, fmt.Errorf("%w\nlogs de la API:\n%s", err, contenido)
 	}
 	return api, nil
@@ -236,6 +291,13 @@ func (a *procesoAPI) esperarLista(ctx context.Context, limite time.Duration) err
 	cliente := &http.Client{Timeout: 2 * time.Second}
 	hasta := time.Now().Add(limite)
 	for time.Now().Before(hasta) {
+		select {
+		case <-a.termino:
+			// Falló al arrancar (por ejemplo, configuración inválida): no tiene
+			// sentido seguir esperando.
+			return errors.New("la API terminó antes de estar lista")
+		default:
+		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.url+"/readyz", nil)
 		if err != nil {
 			return err
@@ -264,16 +326,11 @@ func (a *procesoAPI) apagar() {
 	}
 	_ = a.cmd.Process.Signal(os.Interrupt)
 
-	terminado := make(chan struct{})
-	go func() {
-		_ = a.cmd.Wait()
-		close(terminado)
-	}()
 	select {
-	case <-terminado:
+	case <-a.termino:
 	case <-time.After(15 * time.Second):
 		_ = a.cmd.Process.Kill()
-		<-terminado
+		<-a.termino
 	}
 }
 
@@ -342,4 +399,15 @@ func revisarCobertura(archivoLogs string) {
 		}
 		fmt.Fprintln(os.Stderr, "e2e: últimas líneas de la API:\n"+strings.Join(lineas, "\n"))
 	}
+}
+
+// tokenDe firma un token de una hora para un perfil de emisorprueba
+// ("admin" o "sin-permisos").
+func tokenDe(t *testing.T, perfil string) string {
+	t.Helper()
+	token, err := emisor.TokenDePerfil(perfil, audienciaE2E)
+	if err != nil {
+		t.Fatalf("no se pudo firmar el token de %q: %v", perfil, err)
+	}
+	return token
 }
