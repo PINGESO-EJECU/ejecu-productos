@@ -51,8 +51,12 @@ podrían intentar usar el mismo número.
   distintos.
 - El reporte determinista debe mostrar N productos creados y N SKUs distintos,
   todos con el mismo prefijo y secuenciales contiguos.
-- Romper a propósito el `UNIQUE(sku)` o el lock del contador y confirmar que el
-  e2e falla.
+- Implementado en `apps/api/e2e` (20 altas simultáneas, golden en
+  `e2e/testdata/escenario.golden.md`).
+- Verificado rompiendo la protección (27-12-2026): con el contador sin
+  incremento (`SET ultimo_secuencial = ultimo_secuencial`), el e2e falla con
+  SKU faltantes (`BEB-000001` … `BEB-000020`), la siguiente alta rechazada por
+  `UNIQUE(sku)` y el reporte distinto del golden. Se revirtió el cambio.
 
 ## 2. `departamento_id` inexistente
 

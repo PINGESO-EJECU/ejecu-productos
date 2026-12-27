@@ -1,0 +1,38 @@
+# Escenario e2e: productos contra PostgreSQL real
+
+## 1. Catálogo inicial (migración 00002)
+
+- GET /api/departamentos → 200
+- BEB · Bebidas
+- HOG · Hogar
+
+## 2. 20 altas simultáneas en BEB
+
+- respuestas: 201 × 20
+- SKU distintos: 20 de 20
+- rango: BEB-000001 … BEB-000020
+- repetidos o huecos: ninguno
+- alta en HOG → 201 · HOG-000001
+
+## 3. Rechazos esperados (RFC 9457)
+
+- departamento inexistente → 422
+- segunda categoría inexistente → 422 en body.categoria_ids[1]
+- a la venta sin precio → 422 en body.precio_venta
+- SKU enviado por el cliente → 422 en body.sku
+- costo negativo → 422 en body.costo_unitario
+- siguiente alta válida en BEB → 201 · BEB-000021
+
+## 4. Actualización sobre BEB-000001
+
+- poner a la venta sin precio → 422 en body.precio_venta
+- renombrar y poner a la venta con precio 1500 → 200 · BEB-000001 · "Bebida inicial" · precio 1500 · a la venta: true
+- dos PATCH simultáneos (nombre y precio) → 200 y 200 · BEB-000001 · "Bebida renombrada" · precio 2500 · a la venta: true
+- precio_venta null → 200 · BEB-000001 · "Bebida renombrada" · precio 2500 · a la venta: true
+
+## 5. Baja lógica de BEB-000001
+
+- DELETE → 204
+- GET después del DELETE → 404
+- segundo DELETE → 204
+- productos activos listados: 21
