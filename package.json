@@ -23,12 +23,5 @@
     "oxlint": "catalog:",
     "prettier": "catalog:",
     "prettier-plugin-tailwindcss": "catalog:"
-  },
-  "pnpm": {
-    "auditConfig": {
-      "ignoreGhsas": [
-        "GHSA-587h-7wmj-h5pm"
-      ]
-    }
   }
 }

@@ -5,7 +5,7 @@
 Decisiones adoptadas para el **contrato v1** e implementadas en el Hito 2. Cada
 punto indica qué se decidió, dónde vive en el contrato y qué implica en la base
 de datos. Las secciones 1 a 8 conservan la decisión original; las secciones 9 y
-10 documentan imagen/ensamblaje y la excepción temporal de auditoría.
+10 documentan imagen/ensamblaje y la revisión de `pnpm audit`.
 
 > Estas decisiones se tomaron antes de habilitar `oasdiff` en CI, que es la
 > última ventana para cambiar el contrato sin publicar `/api/v2`.
@@ -178,18 +178,18 @@ El detalle completo está en
 [`requerimientos-productos.md`](./requerimientos-productos.md) y
 [`arquitectura.md`](./arquitectura.md).
 
-## 10. Excepción temporal de `pnpm audit`
+## 10. Sin excepción de `pnpm audit`
 
-- **GHSA:** `GHSA-587h-7wmj-h5pm`.
-- **Paquete:** servidor de desarrollo de Vite (herramienta de desarrollo; no se
-  distribuye en el bundle de producción).
-- **Motivo:** la versión de Vite fijada por el catálogo del DAS no tiene una
-  actualización compatible que corrija el aviso dentro del alcance del curso. Se
-  mantiene deshabilitado únicamente ese GHSA en `pnpm.auditConfig.ignoreGhsas`
-  para que `pnpm audit` siga bloqueando cualquier vulnerabilidad nueva.
-- **Fecha de revisión:** 2026-12-19.
-- **Próxima revisión:** al actualizar Vite o antes de 2027-01-19; si existe una
-  versión corregida compatible, se elimina la excepción.
+- **Excepción eliminada:** `GHSA-587h-7wmj-h5pm` se quitó de
+  `package.json` (`pnpm.auditConfig.ignoreGhsas`) el 2026-12-27. Según OSV el
+  aviso afecta a Vite 8.3.0–8.3.2 y el catálogo fija Vite 8.1.7, por lo que no
+  aplicaba a nuestra versión.
+- **Verificación:** `pnpm audit --audit-level high` pasa sin vulnerabilidades
+  altas ni críticas. Quedan 3 avisos `moderate` de Vitest 4.1.10
+  (`@vitest/mocker`, herramientas de desarrollo; no se distribuyen en el bundle
+  de producción), por debajo del umbral del CI.
+- **Próxima revisión:** al actualizar Vitest o Vite; si un aviso moderado sube a
+  `high` o `critical`, se evalúa actualizar o justificar la excepción.
 
 ## 11. Autenticación JWT y permisos
 
