@@ -12,8 +12,9 @@
 //	  go test -tags e2e -count=1 ./e2e
 //
 // TEST_DATABASE_URL es una conexión con permiso para crear bases (el usuario
-// del compose lo tiene). La prueba crea y borra su propia base, productos_e2e:
-// no toca la base indicada en la URL.
+// del compose lo tiene). La prueba crea y borra su propia base,
+// productos_e2e_<pid>: no toca la base indicada en la URL y no choca con otra
+// corrida en paralelo en el mismo PostgreSQL.
 //
 // La API exige JWT en las escrituras: la prueba levanta un emisor de prueba
 // (internal/autenticacion/emisorprueba) que sirve su JWKS, como lo haría el
@@ -46,8 +47,9 @@ import (
 	"github.com/PINGESO-EJECU/ejecu-productos/apps/api/internal/autenticacion/emisorprueba"
 )
 
-// baseE2E es la base que crea y borra cada corrida.
-const baseE2E = "productos_e2e"
+// baseE2E es la base que crea y borra cada corrida. Lleva el PID para que dos
+// procesos de prueba simultáneos contra el mismo PostgreSQL no se pisen.
+var baseE2E = "productos_e2e_" + strconv.Itoa(os.Getpid())
 
 // urlAPI es la dirección de la API levantada por TestMain.
 var urlAPI string
