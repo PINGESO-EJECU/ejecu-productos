@@ -9,7 +9,7 @@ imagen principal de producto, configuración, observabilidad y CI.
 ## Estado actual
 
 - CRUD de productos con persistencia real en PostgreSQL (`pgxpool`) y
-  migraciones `goose` (`00001`, `00002` y `00003`).
+  migraciones `goose` (`00001`, `00002`, `00003` y `00004`).
 - SKU autogenerado e inmutable por departamento (`BEB-000001`): el cliente no lo
   envía y no se puede cambiar.
 - `costo_unitario` y `precio_venta` `int64` en pesos con IVA incluido, y

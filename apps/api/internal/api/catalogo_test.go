@@ -346,3 +346,21 @@ func TestCatalogoNombres(t *testing.T) {
 		}
 	})
 }
+
+func TestCategoriaNombreSinMayusculas(t *testing.T) {
+	mux := nuevoMuxDePrueba(t)
+
+	t.Run("crear duplicada cambiando mayusculas", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/categorias", `{"nombre":"cocina"}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("actualizar duplicada cambiando mayusculas", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/categorias/"+categoriaBebidas, `{"nombre":"COCINA"}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+}

@@ -478,4 +478,19 @@ func TestCatalogoNombres(t *testing.T) {
 			t.Fatalf("actualizar inesperado: %+v, err=%v", actualizada, err)
 		}
 	})
+
+	t.Run("categoria duplicada sin distinguir mayusculas", func(t *testing.T) {
+		servicio := nuevoServicio()
+		if _, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "cocina"}); !errors.Is(err, store.ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+		creada, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "Labiales"})
+		if err != nil {
+			t.Fatalf("crear inesperado: %v", err)
+		}
+		nombre := "COCINA"
+		if _, err := servicio.ActualizarCategoria(ctx, creada.ID, store.CambiosCategoria{Nombre: &nombre}); !errors.Is(err, store.ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+	})
 }

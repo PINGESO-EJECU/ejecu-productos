@@ -241,7 +241,9 @@ exigen `productos:administrar`.
   departamento o la categoría, incluidas las bajas lógicas de productos.
   En ese caso responde `422`; un `id` inexistente responde `404`.
 - `codigo` de departamento y `nombre` de categoría son únicos; un duplicado
-  responde `422` (el servicio no usa `409`).
+  responde `422` (el servicio no usa `409`). El nombre de categoría es único
+  **sin distinguir mayúsculas**: la migración `00004` crea un índice único sobre
+  `lower(nombre)` y `"Cocina"` / `"cocina"` responden `422` en `body.nombre`.
 - A diferencia de productos, no se hace baja lógica de catálogos: una categoría
   o departamento sin uso se puede borrar sin romper SKUs ni referencias
   históricas.

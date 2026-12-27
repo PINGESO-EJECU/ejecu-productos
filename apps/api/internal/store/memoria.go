@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -307,7 +308,7 @@ func (m *Memoria) CrearCategoria(_ context.Context, entrada NuevoCategoria) (Cat
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, categoria := range m.categorias {
-		if categoria.Nombre == entrada.Nombre {
+		if strings.EqualFold(categoria.Nombre, entrada.Nombre) {
 			return Categoria{}, ErrCategoriaNombreDuplicado
 		}
 	}
@@ -325,7 +326,7 @@ func (m *Memoria) ActualizarCategoria(_ context.Context, id string, cambios Camb
 		}
 		if cambios.Nombre != nil {
 			for j, categoria := range m.categorias {
-				if j != i && categoria.Nombre == *cambios.Nombre {
+				if j != i && strings.EqualFold(categoria.Nombre, *cambios.Nombre) {
 					return Categoria{}, ErrCategoriaNombreDuplicado
 				}
 			}

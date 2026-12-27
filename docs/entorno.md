@@ -195,7 +195,7 @@ docker compose down -v     # borra también los datos
   publican solo en loopback. Se pueden cambiar con `API_PUBLISHED_PORT` y
   `POSTGRES_PUBLISHED_PORT`.
 - `migrate` ya forma parte del stack: corre antes de `backend` y aplica
-  `00001`, `00002` y `00003`. `seed` queda opcional; `frontend` y `mailpit` se
+  `00001`, `00002`, `00003` y `00004`. `seed` queda opcional; `frontend` y `mailpit` se
   agregan en el ensamblaje LPS.
 - `.env` es obligatorio: `POSTGRES_PASSWORD` no tiene valor por defecto, para no
 dejar una credencial en el repositorio. Copia `.env.example` a `.env` y completa

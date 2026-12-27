@@ -12,8 +12,9 @@ Implementado en `main`:
 
 - Lógica real en `internal/service` y persistencia PostgreSQL con `pgxpool` y
   migraciones `goose`.
-- Migraciones `00001_esquema_inicial.sql`, `00002_catalogo_inicial.sql` y
-  `00003_producto_imagenes.sql`.
+- Migraciones `00001_esquema_inicial.sql`, `00002_catalogo_inicial.sql`,
+  `00003_producto_imagenes.sql` y
+  `00004_categorias_nombre_sin_mayusculas.sql`.
 - Configuración fail-fast con `config.Cargar()`.
 - Observabilidad con `slog` JSON, `X-Request-Id`, `/healthz` y `/readyz`.
 - Imagen principal de producto: metadata en PostgreSQL y bytes en un almacén
@@ -234,6 +235,8 @@ Definido en `apps/api/db/migrations/`:
   HOG/Hogar, Cafetería/Cocina).
 - `00003_producto_imagenes.sql`: metadata `producto_imagenes` con índice único
   parcial `(producto_id) WHERE es_principal`.
+- `00004_categorias_nombre_sin_mayusculas.sql`: índice único sobre
+  `lower(nombre)` de `categorias`, para que "Cocina" y "cocina" no coexistan.
 
 Resumen de las tablas principales:
 
@@ -331,7 +334,7 @@ apps/api/
 ├── cmd/codegen/        # genera contracts/openapi.yaml desde los structs
 ├── cmd/identidad-dev/  # emisor JWT/JWKS solo para desarrollo
 ├── cmd/migrate/        # aplica migraciones goose
-├── db/migrations/      # 00001 esquema, 00002 catálogo, 00003 imágenes
+├── db/migrations/      # 00001 esquema, 00002 catálogo, 00003 imágenes, 00004 categorías
 ├── internal/api/       # structs Huma, handlers, middleware, auth y salud
 ├── internal/autenticacion/ # validación JWT/JWKS y emisor de prueba
 ├── internal/config/    # configuración fail-fast
