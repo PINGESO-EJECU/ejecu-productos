@@ -46,7 +46,7 @@ Bien resuelto y no hay que tocar:
 | 4   | Reactivar un producto dado de baja                | `DELETE` hace soft delete y `activo` es `readOnly` | Media     | Inventario admin                |
 | 5   | Auth, permisos y CORS en CRUD                     | Sin `securitySchemes` (README: "sin auth todavía") | Alta      | Proteger admin                  |
 | 6   | Importación CSV                                   | No existe endpoint                                 | Media     | Modal "Subir inventario"        |
-| 7   | CRUD de categorías/departamentos                  | Solo `GET`                                         | Baja      | Solo si el admin los administra |
+| 7   | CRUD de categorías/departamentos                  | Resuelto: CRUD completo en Productos (ver 3.7)     | Baja      | Admin de catálogos              |
 | 8   | `tipo` (shampoo/serum) y "tipo de cabello"        | No existen; se pueden mapear a categorías          | Baja      | Filtros y chips                 |
 | 9   | Stock, stock bajo y alerta de stock               | Es de Stock, no de Productos                       | —         | Coordinación entre servicios    |
 | 10  | Marca, retiro/despacho                            | No existen; parecen globales/estáticos             | Baja      | UI, no contrato                 |
@@ -329,14 +329,15 @@ Problemas a resolver:
 
 ### 3.7 Categorías y departamentos
 
-`GET /api/categorias` y `GET /api/departamentos` alcanzan para poblar los
-selects del formulario. Si el admin va a crear/editar categorías o
-departamentos, faltan:
+**Implementado.** `GET /api/categorias` y `GET /api/departamentos` se acompañan
+de `POST`, `GET /{id}`, `PATCH /{id}` y `DELETE /{id}` para ambos catálogos.
+Las escrituras exigen `productos:administrar` y los `GET` siguen públicos.
 
-- `POST /api/categorias`, `PATCH /api/categorias/{id}`, `DELETE /api/categorias/{id}`.
-- Equivalentes para departamentos (recordar que `codigo` forma el SKU).
-
-Si no se pide en el MVP, dejar constancia de que el admin solo selecciona.
+- En departamentos `codigo` es inmutable porque forma el prefijo del SKU; el
+  `PATCH` solo cambia `nombre`.
+- `DELETE` es físico y solo procede si ningún producto usa el departamento o la
+  categoría; si está en uso responde `422`.
+- Código de departamento y nombre de categoría son únicos (`422` si se repiten).
 
 ### 3.8 Campos del mockup que no van en Productos
 
@@ -430,7 +431,8 @@ Si no se pide en el MVP, dejar constancia de que el admin solo selecciona.
    actualiza o ambos?
 7. ¿Van a exponer `imagen_url`, `imagen_alt` y `formato` en Catálogo
    (`ItemCatalogo`)?
-8. ¿El admin necesita crear/editar categorías y departamentos?
+8. **Respondida:** el admin sí necesita crear/editar categorías y departamentos;
+   el CRUD está implementado en este servicio (ver 3.7).
 9. ¿"Visible en la tienda" se maneja con `POST/PATCH /api/catalogo`?
 10. ¿Pueden poner una versión/tag en `info.version` cuando cierren el contrato?
 

@@ -45,6 +45,50 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos, validador autent
 	}, manejadores.listarDepartamentos)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "obtener-departamento",
+		Method:      http.MethodGet,
+		Path:        "/api/departamentos/{id}",
+		Summary:     "Obtiene un departamento por su identificador",
+		Description: "Devuelve un departamento del catálogo por su UUID.",
+		Tags:        []string{"departamentos"},
+	}, manejadores.obtenerDepartamento)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "crear-departamento",
+		Method:        http.MethodPost,
+		Path:          "/api/departamentos",
+		Summary:       "Crea un departamento",
+		Description:   "Crea un departamento con su código (prefijo del SKU) y nombre visible. El código es inmutable.",
+		Tags:          []string{"departamentos"},
+		DefaultStatus: http.StatusCreated,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.crearDepartamento)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "actualizar-departamento",
+		Method:      http.MethodPatch,
+		Path:        "/api/departamentos/{id}",
+		Summary:     "Actualiza el nombre de un departamento",
+		Description: "Actualiza solo el nombre visible. El código forma el prefijo del SKU y es inmutable.",
+		Tags:        []string{"departamentos"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:  map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.actualizarDepartamento)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "eliminar-departamento",
+		Method:        http.MethodDelete,
+		Path:          "/api/departamentos/{id}",
+		Summary:       "Elimina un departamento sin productos",
+		Description:   "Elimina un departamento si ningún producto lo usa. Si tiene productos asociados responde 422.",
+		Tags:          []string{"departamentos"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.eliminarDepartamento)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "listar-categorias",
 		Method:      http.MethodGet,
 		Path:        "/api/categorias",
@@ -52,6 +96,50 @@ func Registrar(api huma.API, manejadores *ManejadoresProductos, validador autent
 		Description: "Devuelve el catálogo de categorías con el id que se envía en categoria_ids y su nombre visible.",
 		Tags:        []string{"categorias"},
 	}, manejadores.listarCategorias)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "obtener-categoria",
+		Method:      http.MethodGet,
+		Path:        "/api/categorias/{id}",
+		Summary:     "Obtiene una categoría por su identificador",
+		Description: "Devuelve una categoría del catálogo por su UUID.",
+		Tags:        []string{"categorias"},
+	}, manejadores.obtenerCategoria)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "crear-categoria",
+		Method:        http.MethodPost,
+		Path:          "/api/categorias",
+		Summary:       "Crea una categoría",
+		Description:   "Crea una categoría con su nombre visible. El nombre es único.",
+		Tags:          []string{"categorias"},
+		DefaultStatus: http.StatusCreated,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.crearCategoria)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "actualizar-categoria",
+		Method:      http.MethodPatch,
+		Path:        "/api/categorias/{id}",
+		Summary:     "Actualiza el nombre de una categoría",
+		Description: "Actualiza el nombre visible de una categoría.",
+		Tags:        []string{"categorias"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:  map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.actualizarCategoria)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "eliminar-categoria",
+		Method:        http.MethodDelete,
+		Path:          "/api/categorias/{id}",
+		Summary:       "Elimina una categoría sin productos",
+		Description:   "Elimina una categoría si ningún producto la usa. Si tiene productos asociados responde 422.",
+		Tags:          []string{"categorias"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+		Extensions:    map[string]any{"x-permiso": permisoAdministrar},
+	}, manejadores.eliminarCategoria)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "obtener-producto",

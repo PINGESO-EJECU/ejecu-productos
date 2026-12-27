@@ -1,5 +1,41 @@
 components:
   schemas:
+    ActualizarCategoriaBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ActualizarCategoriaBody.json
+          format: uri
+          readOnly: true
+          type: string
+        nombre:
+          description: Nuevo nombre visible de la categoría.
+          examples:
+            - Labiales mate
+          maxLength: 120
+          minLength: 1
+          type: string
+      type: object
+    ActualizarDepartamentoBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ActualizarDepartamentoBody.json
+          format: uri
+          readOnly: true
+          type: string
+        nombre:
+          description: Nuevo nombre visible del departamento.
+          examples:
+            - Aseo
+          maxLength: 120
+          minLength: 1
+          type: string
+      type: object
     ActualizarProductoBody:
       additionalProperties: false
       properties:
@@ -64,6 +100,13 @@ components:
     Categoria:
       additionalProperties: false
       properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/Categoria.json
+          format: uri
+          readOnly: true
+          type: string
         id:
           description: Identificador UUID de la categoría.
           examples:
@@ -80,6 +123,55 @@ components:
           type: string
       required:
         - id
+        - nombre
+      type: object
+    CrearCategoriaBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CrearCategoriaBody.json
+          format: uri
+          readOnly: true
+          type: string
+        nombre:
+          description: Nombre visible de la categoría.
+          examples:
+            - Labiales
+          maxLength: 120
+          minLength: 1
+          type: string
+      required:
+        - nombre
+      type: object
+    CrearDepartamentoBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CrearDepartamentoBody.json
+          format: uri
+          readOnly: true
+          type: string
+        codigo:
+          description: Código que se usa como prefijo del SKU de sus productos. Es inmutable.
+          examples:
+            - LIM
+          maxLength: 8
+          minLength: 2
+          pattern: ^[A-Z0-9]{2,8}$
+          type: string
+        nombre:
+          description: Nombre visible del departamento.
+          examples:
+            - Limpieza
+          maxLength: 120
+          minLength: 1
+          type: string
+      required:
+        - codigo
         - nombre
       type: object
     CrearProductoBody:
@@ -160,6 +252,13 @@ components:
     Departamento:
       additionalProperties: false
       properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/Departamento.json
+          format: uri
+          readOnly: true
+          type: string
         codigo:
           description: Código que se usa como prefijo del SKU de sus productos.
           examples:
@@ -491,6 +590,180 @@ paths:
       summary: Lista las categorías disponibles
       tags:
         - categorias
+    post:
+      description: Crea una categoría con su nombre visible. El nombre es único.
+      operationId: crear-categoria
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearCategoriaBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+          description: Created
+          headers:
+            Location:
+              schema:
+                description: URL de la categoría creada.
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Crea una categoría
+      tags:
+        - categorias
+      x-permiso: productos:administrar
+  /api/categorias/{id}:
+    delete:
+      description: Elimina una categoría si ningún producto la usa. Si tiene productos asociados responde 422.
+      operationId: eliminar-categoria
+      parameters:
+        - description: Identificador UUID de la categoría.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID de la categoría.
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Elimina una categoría sin productos
+      tags:
+        - categorias
+      x-permiso: productos:administrar
+    get:
+      description: Devuelve una categoría del catálogo por su UUID.
+      operationId: obtener-categoria
+      parameters:
+        - description: Identificador UUID de la categoría.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID de la categoría.
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Obtiene una categoría por su identificador
+      tags:
+        - categorias
+    patch:
+      description: Actualiza el nombre visible de una categoría.
+      operationId: actualizar-categoria
+      parameters:
+        - description: Identificador UUID de la categoría.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID de la categoría.
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarCategoriaBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Actualiza el nombre de una categoría
+      tags:
+        - categorias
+      x-permiso: productos:administrar
   /api/departamentos:
     get:
       description: Devuelve el catálogo de departamentos con el id que se envía al crear un producto y el código que forma su SKU.
@@ -511,6 +784,180 @@ paths:
       summary: Lista los departamentos disponibles
       tags:
         - departamentos
+    post:
+      description: Crea un departamento con su código (prefijo del SKU) y nombre visible. El código es inmutable.
+      operationId: crear-departamento
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearDepartamentoBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Departamento"
+          description: Created
+          headers:
+            Location:
+              schema:
+                description: URL del departamento creado.
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Crea un departamento
+      tags:
+        - departamentos
+      x-permiso: productos:administrar
+  /api/departamentos/{id}:
+    delete:
+      description: Elimina un departamento si ningún producto lo usa. Si tiene productos asociados responde 422.
+      operationId: eliminar-departamento
+      parameters:
+        - description: Identificador UUID del departamento.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del departamento.
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Elimina un departamento sin productos
+      tags:
+        - departamentos
+      x-permiso: productos:administrar
+    get:
+      description: Devuelve un departamento del catálogo por su UUID.
+      operationId: obtener-departamento
+      parameters:
+        - description: Identificador UUID del departamento.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del departamento.
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Departamento"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Obtiene un departamento por su identificador
+      tags:
+        - departamentos
+    patch:
+      description: Actualiza solo el nombre visible. El código forma el prefijo del SKU y es inmutable.
+      operationId: actualizar-departamento
+      parameters:
+        - description: Identificador UUID del departamento.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador UUID del departamento.
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarDepartamentoBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Departamento"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Actualiza el nombre de un departamento
+      tags:
+        - departamentos
+      x-permiso: productos:administrar
   /api/productos:
     get:
       description: Lista los productos activos y permite filtrar por categoría, por departamento y por disponibilidad de venta.
