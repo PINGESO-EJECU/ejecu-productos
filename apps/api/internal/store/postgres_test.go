@@ -676,3 +676,184 @@ func TestPostgresConsultasYMutaciones(t *testing.T) {
 		}
 	})
 }
+
+func TestPostgresCatalogoCrud(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("departamento: crear, obtener, actualizar y eliminar", func(t *testing.T) {
+		db := &baseFalsa{pasos: []pasoSQL{
+			{
+				contiene: "INSERT INTO departamentos",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "dep-1"
+					*dest[1].(*string) = "LIM"
+					*dest[2].(*string) = "Limpieza"
+					return nil
+				}},
+			},
+			{contiene: "INSERT INTO departamentos", err: &pgconn.PgError{Code: pgCodigoUnique}},
+			{
+				contiene: "FROM departamentos",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "dep-1"
+					*dest[1].(*string) = "LIM"
+					*dest[2].(*string) = "Limpieza"
+					return nil
+				}},
+			},
+			{contiene: "FROM departamentos", err: pgx.ErrNoRows},
+			{
+				contiene: "UPDATE departamentos",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "dep-1"
+					*dest[1].(*string) = "LIM"
+					*dest[2].(*string) = "Aseo"
+					return nil
+				}},
+			},
+			{contiene: "UPDATE departamentos", err: pgx.ErrNoRows},
+			{contiene: "DELETE FROM departamentos", tag: pgconn.NewCommandTag("DELETE 1")},
+			{contiene: "DELETE FROM departamentos", tag: pgconn.NewCommandTag("DELETE 0")},
+			{contiene: "DELETE FROM departamentos", err: &pgconn.PgError{Code: pgCodigoFK}},
+		}}
+		almacen := nuevoConBase(db)
+
+		creado, err := almacen.CrearDepartamento(ctx, NuevoDepartamento{Codigo: "LIM", Nombre: "Limpieza"})
+		if err != nil || creado.ID != "dep-1" || creado.Codigo != "LIM" {
+			t.Fatalf("crear inesperado: %+v, err=%v", creado, err)
+		}
+		if _, err := almacen.CrearDepartamento(ctx, NuevoDepartamento{Codigo: "LIM", Nombre: "Otro"}); !errors.Is(err, ErrDepartamentoCodigoDuplicado) {
+			t.Fatalf("esperaba ErrDepartamentoCodigoDuplicado, obtuve %v", err)
+		}
+
+		obtenido, err := almacen.ObtenerDepartamento(ctx, "dep-1")
+		if err != nil || obtenido.Nombre != "Limpieza" {
+			t.Fatalf("obtener inesperado: %+v, err=%v", obtenido, err)
+		}
+		if _, err := almacen.ObtenerDepartamento(ctx, "dep-404"); !errors.Is(err, ErrDepartamentoNoEncontrado) {
+			t.Fatalf("esperaba ErrDepartamentoNoEncontrado, obtuve %v", err)
+		}
+
+		nombre := "Aseo"
+		actualizado, err := almacen.ActualizarDepartamento(ctx, "dep-1", CambiosDepartamento{Nombre: &nombre})
+		if err != nil || actualizado.Nombre != "Aseo" || actualizado.Codigo != "LIM" {
+			t.Fatalf("actualizar inesperado: %+v, err=%v", actualizado, err)
+		}
+		if _, err := almacen.ActualizarDepartamento(ctx, "dep-404", CambiosDepartamento{Nombre: &nombre}); !errors.Is(err, ErrDepartamentoNoEncontrado) {
+			t.Fatalf("esperaba ErrDepartamentoNoEncontrado, obtuve %v", err)
+		}
+
+		if err := almacen.EliminarDepartamento(ctx, "dep-1"); err != nil {
+			t.Fatalf("eliminar: %v", err)
+		}
+		if err := almacen.EliminarDepartamento(ctx, "dep-404"); !errors.Is(err, ErrDepartamentoNoEncontrado) {
+			t.Fatalf("esperaba ErrDepartamentoNoEncontrado, obtuve %v", err)
+		}
+		if err := almacen.EliminarDepartamento(ctx, "dep-1"); !errors.Is(err, ErrDepartamentoEnUso) {
+			t.Fatalf("esperaba ErrDepartamentoEnUso, obtuve %v", err)
+		}
+	})
+
+	t.Run("categoria: crear, obtener, actualizar y eliminar", func(t *testing.T) {
+		db := &baseFalsa{pasos: []pasoSQL{
+			{
+				contiene: "INSERT INTO categorias",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "cat-1"
+					*dest[1].(*string) = "Labiales"
+					return nil
+				}},
+			},
+			{contiene: "INSERT INTO categorias", err: &pgconn.PgError{Code: pgCodigoUnique}},
+			{
+				contiene: "FROM categorias",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "cat-1"
+					*dest[1].(*string) = "Labiales"
+					return nil
+				}},
+			},
+			{contiene: "FROM categorias", err: pgx.ErrNoRows},
+			{
+				contiene: "UPDATE categorias",
+				row: filaFalsa{scan: func(dest ...any) error {
+					*dest[0].(*string) = "cat-1"
+					*dest[1].(*string) = "Labiales mate"
+					return nil
+				}},
+			},
+			{contiene: "UPDATE categorias", err: pgx.ErrNoRows},
+			{contiene: "UPDATE categorias", err: &pgconn.PgError{Code: pgCodigoUnique}},
+			{contiene: "DELETE FROM categorias", tag: pgconn.NewCommandTag("DELETE 1")},
+			{contiene: "DELETE FROM categorias", tag: pgconn.NewCommandTag("DELETE 0")},
+			{contiene: "DELETE FROM categorias", err: &pgconn.PgError{Code: pgCodigoFK}},
+		}}
+		almacen := nuevoConBase(db)
+
+		creada, err := almacen.CrearCategoria(ctx, NuevoCategoria{Nombre: "Labiales"})
+		if err != nil || creada.ID != "cat-1" || creada.Nombre != "Labiales" {
+			t.Fatalf("crear inesperado: %+v, err=%v", creada, err)
+		}
+		if _, err := almacen.CrearCategoria(ctx, NuevoCategoria{Nombre: "Labiales"}); !errors.Is(err, ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+
+		obtenida, err := almacen.ObtenerCategoria(ctx, "cat-1")
+		if err != nil || obtenida.Nombre != "Labiales" {
+			t.Fatalf("obtener inesperado: %+v, err=%v", obtenida, err)
+		}
+		if _, err := almacen.ObtenerCategoria(ctx, "cat-404"); !errors.Is(err, ErrCategoriaNoEncontrada) {
+			t.Fatalf("esperaba ErrCategoriaNoEncontrada, obtuve %v", err)
+		}
+
+		nombre := "Labiales mate"
+		actualizada, err := almacen.ActualizarCategoria(ctx, "cat-1", CambiosCategoria{Nombre: &nombre})
+		if err != nil || actualizada.Nombre != "Labiales mate" {
+			t.Fatalf("actualizar inesperado: %+v, err=%v", actualizada, err)
+		}
+		if _, err := almacen.ActualizarCategoria(ctx, "cat-404", CambiosCategoria{Nombre: &nombre}); !errors.Is(err, ErrCategoriaNoEncontrada) {
+			t.Fatalf("esperaba ErrCategoriaNoEncontrada, obtuve %v", err)
+		}
+		if _, err := almacen.ActualizarCategoria(ctx, "cat-1", CambiosCategoria{Nombre: &nombre}); !errors.Is(err, ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+
+		if err := almacen.EliminarCategoria(ctx, "cat-1"); err != nil {
+			t.Fatalf("eliminar: %v", err)
+		}
+		if err := almacen.EliminarCategoria(ctx, "cat-404"); !errors.Is(err, ErrCategoriaNoEncontrada) {
+			t.Fatalf("esperaba ErrCategoriaNoEncontrada, obtuve %v", err)
+		}
+		if err := almacen.EliminarCategoria(ctx, "cat-1"); !errors.Is(err, ErrCategoriaEnUso) {
+			t.Fatalf("esperaba ErrCategoriaEnUso, obtuve %v", err)
+		}
+	})
+
+	t.Run("propaga errores de base de datos en catalogo", func(t *testing.T) {
+		errDB := errors.New("fallo de conexión")
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).CrearDepartamento(ctx, NuevoDepartamento{}); !errors.Is(err, errDB) {
+			t.Errorf("CrearDepartamento: esperaba %v, obtuve %v", errDB, err)
+		}
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).ObtenerDepartamento(ctx, "id"); !errors.Is(err, errDB) {
+			t.Errorf("ObtenerDepartamento: esperaba %v, obtuve %v", errDB, err)
+		}
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).ActualizarDepartamento(ctx, "id", CambiosDepartamento{}); !errors.Is(err, errDB) {
+			t.Errorf("ActualizarDepartamento: esperaba %v, obtuve %v", errDB, err)
+		}
+		if err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).EliminarDepartamento(ctx, "id"); !errors.Is(err, errDB) {
+			t.Errorf("EliminarDepartamento: esperaba %v, obtuve %v", errDB, err)
+		}
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).CrearCategoria(ctx, NuevoCategoria{}); !errors.Is(err, errDB) {
+			t.Errorf("CrearCategoria: esperaba %v, obtuve %v", errDB, err)
+		}
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).ObtenerCategoria(ctx, "id"); !errors.Is(err, errDB) {
+			t.Errorf("ObtenerCategoria: esperaba %v, obtuve %v", errDB, err)
+		}
+		if _, err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).ActualizarCategoria(ctx, "id", CambiosCategoria{}); !errors.Is(err, errDB) {
+			t.Errorf("ActualizarCategoria: esperaba %v, obtuve %v", errDB, err)
+		}
+		if err := nuevoConBase(&baseFalsa{pasos: []pasoSQL{{err: errDB}}}).EliminarCategoria(ctx, "id"); !errors.Is(err, errDB) {
+			t.Errorf("EliminarCategoria: esperaba %v, obtuve %v", errDB, err)
+		}
+	})
+}

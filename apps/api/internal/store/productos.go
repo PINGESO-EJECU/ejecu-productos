@@ -49,6 +49,28 @@ type Categoria struct {
 	Nombre string
 }
 
+// NuevoDepartamento es la entrada para crear un departamento.
+type NuevoDepartamento struct {
+	Codigo string
+	Nombre string
+}
+
+// CambiosDepartamento es la entrada de un PATCH. Solo el nombre es editable:
+// el código forma el prefijo del SKU y es inmutable.
+type CambiosDepartamento struct {
+	Nombre *string
+}
+
+// NuevoCategoria es la entrada para crear una categoría.
+type NuevoCategoria struct {
+	Nombre string
+}
+
+// CambiosCategoria es la entrada de un PATCH de categoría.
+type CambiosCategoria struct {
+	Nombre *string
+}
+
 // Filtros son los filtros opcionales del listado.
 type Filtros struct {
 	CategoriaID    string
@@ -84,15 +106,21 @@ type CambiosProducto struct {
 
 // Errores de dominio que el handler traduce a códigos HTTP.
 var (
-	ErrDepartamentoNoExiste  = errors.New("el departamento no existe")
-	ErrProductoNoExiste      = errors.New("el producto no existe")
-	ErrPrecioRequerido       = errors.New("un producto a la venta necesita precio")
-	ErrSKUConflicto          = errors.New("el SKU ya existe")
-	ErrImagenNoExiste        = errors.New("la imagen no existe")
-	ErrImagenInvalida        = errors.New("la imagen no es válida")
-	ErrImagenMuyGrande       = errors.New("la imagen supera el tamaño máximo")
-	ErrImagenTipoNoSoportado = errors.New("el tipo de imagen no está soportado")
-	ErrImagenAltMuyLarga     = errors.New("el texto alternativo es demasiado largo")
+	ErrDepartamentoNoExiste        = errors.New("el departamento no existe")
+	ErrDepartamentoNoEncontrado    = errors.New("departamento no encontrado")
+	ErrDepartamentoCodigoDuplicado = errors.New("el código de departamento ya existe")
+	ErrDepartamentoEnUso           = errors.New("el departamento tiene productos asociados")
+	ErrCategoriaNoEncontrada       = errors.New("categoría no encontrada")
+	ErrCategoriaNombreDuplicado    = errors.New("el nombre de categoría ya existe")
+	ErrCategoriaEnUso              = errors.New("la categoría tiene productos asociados")
+	ErrProductoNoExiste            = errors.New("el producto no existe")
+	ErrPrecioRequerido             = errors.New("un producto a la venta necesita precio")
+	ErrSKUConflicto                = errors.New("el SKU ya existe")
+	ErrImagenNoExiste              = errors.New("la imagen no existe")
+	ErrImagenInvalida              = errors.New("la imagen no es válida")
+	ErrImagenMuyGrande             = errors.New("la imagen supera el tamaño máximo")
+	ErrImagenTipoNoSoportado       = errors.New("el tipo de imagen no está soportado")
+	ErrImagenAltMuyLarga           = errors.New("el texto alternativo es demasiado largo")
 )
 
 // CategoriaInexistente indica qué posición de categoria_ids no existe.
@@ -158,7 +186,15 @@ type AlmacenProductos interface {
 	GuardarImagen(ctx context.Context, productoID string, imagen ImagenProducto) error
 	EliminarImagen(ctx context.Context, productoID string) error
 	ListarDepartamentos(ctx context.Context) ([]Departamento, error)
+	ObtenerDepartamento(ctx context.Context, id string) (Departamento, error)
+	CrearDepartamento(ctx context.Context, entrada NuevoDepartamento) (Departamento, error)
+	ActualizarDepartamento(ctx context.Context, id string, cambios CambiosDepartamento) (Departamento, error)
+	EliminarDepartamento(ctx context.Context, id string) error
 	ListarCategorias(ctx context.Context) ([]Categoria, error)
+	ObtenerCategoria(ctx context.Context, id string) (Categoria, error)
+	CrearCategoria(ctx context.Context, entrada NuevoCategoria) (Categoria, error)
+	ActualizarCategoria(ctx context.Context, id string, cambios CambiosCategoria) (Categoria, error)
+	EliminarCategoria(ctx context.Context, id string) error
 }
 
 // AlmacenImagenes guarda los bytes de las imágenes fuera de PostgreSQL. La

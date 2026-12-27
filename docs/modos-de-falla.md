@@ -27,6 +27,9 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `sin-permisos` y token con otro permiso en `acceso_test.go` |
 | `GET` de invitado | Operaciones sin `x-permiso` | `200` sin token | `GET` de productos, catálogos e imagen en `acceso_test.go` |
 | Vender con `permite_venta=false` | Service del flujo de venta (fuera de este servicio) | Lo define ventas; no se usa `409` | Cuando exista el endpoint de venta |
+| Código de departamento o nombre de categoría duplicado | `UNIQUE` en PostgreSQL + store | `422` con detalle en `body.codigo` o `body.nombre` | `POST` repetido; `PATCH` de categoría a un nombre existente |
+| `DELETE` de departamento o categoría en uso | FK `RESTRICT` + store | `422` | Eliminar `BEB` o una categoría con productos |
+| `GET`/`PATCH`/`DELETE` de catálogo inexistente | Store (`pgx.ErrNoRows` / 0 filas) | `404` | Usar un UUID válido inexistente |
 
 ## 1. Secuencial de SKU duplicado (concurrente)
 

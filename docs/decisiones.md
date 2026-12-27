@@ -229,10 +229,27 @@ El detalle completo está en
 El detalle operativo está en [`arquitectura.md`](./arquitectura.md) y la matriz
 de pruebas en `apps/api/internal/api/acceso_test.go`.
 
+## 12. CRUD de departamentos y categorías
+
+**Decisión.** Ambos catálogos tienen CRUD completo (`GET`, `GET /{id}`, `POST`,
+`PATCH /{id}` y `DELETE /{id}`). Los `GET` son públicos y las escrituras
+exigen `productos:administrar`.
+
+- En departamentos el `codigo` es **inmutable** porque forma el prefijo del SKU
+  de sus productos; `PATCH` solo permite cambiar `nombre`.
+- `DELETE` es físico y solo procede si ningún producto referencia el
+  departamento o la categoría, incluidas las bajas lógicas de productos.
+  En ese caso responde `422`; un `id` inexistente responde `404`.
+- `codigo` de departamento y `nombre` de categoría son únicos; un duplicado
+  responde `422` (el servicio no usa `409`).
+- A diferencia de productos, no se hace baja lógica de catálogos: una categoría
+  o departamento sin uso se puede borrar sin romper SKUs ni referencias
+  históricas.
+
 ## Preguntas abiertas para el equipo
 
-1. ¿Qué pasa si se elimina una categoría con productos asociados? Se propone
-   `ON DELETE RESTRICT` y baja lógica de categorías.
+1. **Resuelta:** se implementó `DELETE` físico con `ON DELETE RESTRICT`; si la
+   categoría o el departamento tiene productos asociados responde `422`.
 2. ¿Se pone un máximo de categorías por producto? Hoy no hay `maxItems`; se puede
    agregar después sin romper compatibilidad.
 3. ¿La respuesta debe incluir los nombres de las categorías o solo los UUID?

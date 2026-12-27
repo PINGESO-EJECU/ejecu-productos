@@ -113,7 +113,15 @@ Resumen:
 | Método | Ruta | Operación |
 |---|---|---|
 | `GET` | `/api/departamentos` | Catálogo de departamentos (`id`, `codigo`, `nombre`) |
+| `POST` | `/api/departamentos` | Crear departamento (`codigo` prefijo del SKU, inmutable) |
+| `GET` | `/api/departamentos/{id}` | Obtener departamento por UUID |
+| `PATCH` | `/api/departamentos/{id}` | Cambiar el nombre del departamento |
+| `DELETE` | `/api/departamentos/{id}` | Eliminar departamento sin productos |
 | `GET` | `/api/categorias` | Catálogo de categorías (`id`, `nombre`) |
+| `POST` | `/api/categorias` | Crear categoría |
+| `GET` | `/api/categorias/{id}` | Obtener categoría por UUID |
+| `PATCH` | `/api/categorias/{id}` | Cambiar el nombre de la categoría |
+| `DELETE` | `/api/categorias/{id}` | Eliminar categoría sin productos |
 | `POST` | `/api/productos` | Crear producto |
 | `GET` | `/api/productos` | Listar productos con filtros `categoria_id`, `departamento_id` y `permite_venta` |
 | `GET` | `/api/productos/{id}` | Obtener producto por UUID |
@@ -123,9 +131,10 @@ Resumen:
 | `GET` | `/api/productos/{id}/imagen` | Obtener la imagen principal (`?v=<hash>` para caché) |
 | `DELETE` | `/api/productos/{id}/imagen` | Eliminar la imagen principal |
 
-Los `GET` son públicos para que un invitado pueda ver productos e imágenes. Las
-escrituras (`POST`/`PATCH`/`DELETE` de productos e imágenes) exigen JWT válido
-con permiso `productos:administrar`; el token se lee de la cookie `sesion` o de
+Los `GET` son públicos para que un invitado pueda ver productos, catálogos e
+imágenes. Las escrituras (`POST`/`PATCH`/`DELETE` de productos, imágenes,
+departamentos y categorías) exigen JWT válido con permiso
+`productos:administrar`; el token se lee de la cookie `sesion` o de
 `Authorization: Bearer`.
 
 En `API_ENV=dev` la documentación interactiva está en `/api/docs` y el

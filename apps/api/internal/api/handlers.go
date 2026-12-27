@@ -240,6 +240,30 @@ func errorDeDominio(err error) error {
 	switch {
 	case errors.Is(err, store.ErrDepartamentoNoExiste):
 		return huma.Error422UnprocessableEntity("El departamento indicado no existe.")
+	case errors.Is(err, store.ErrDepartamentoNoEncontrado):
+		return huma.Error404NotFound("Departamento no encontrado.")
+	case errors.Is(err, store.ErrCategoriaNoEncontrada):
+		return huma.Error404NotFound("Categoría no encontrada.")
+	case errors.Is(err, store.ErrDepartamentoCodigoDuplicado):
+		return huma.Error422UnprocessableEntity(
+			"Ya existe un departamento con ese código.",
+			&huma.ErrorDetail{
+				Location: "body.codigo",
+				Message:  "El código de departamento debe ser único.",
+			},
+		)
+	case errors.Is(err, store.ErrCategoriaNombreDuplicado):
+		return huma.Error422UnprocessableEntity(
+			"Ya existe una categoría con ese nombre.",
+			&huma.ErrorDetail{
+				Location: "body.nombre",
+				Message:  "El nombre de categoría debe ser único.",
+			},
+		)
+	case errors.Is(err, store.ErrDepartamentoEnUso):
+		return huma.Error422UnprocessableEntity("El departamento tiene productos asociados y no se puede eliminar.")
+	case errors.Is(err, store.ErrCategoriaEnUso):
+		return huma.Error422UnprocessableEntity("La categoría tiene productos asociados y no se puede eliminar.")
 	case errors.Is(err, store.ErrProductoNoExiste):
 		return huma.Error404NotFound("Producto no encontrado.")
 	case errors.Is(err, store.ErrPrecioRequerido):

@@ -107,9 +107,10 @@ El riesgo está anotado en [`modos-de-falla.md`](./modos-de-falla.md).
   al contrato. Sin token o con token inválido responde `401`; con token válido
   sin el permiso responde `403`. Si no hay validador, falla cerrado (`401`).
 - **Invitados:** `GET /api/productos`, `GET /api/productos/{id}`,
-  `GET /api/departamentos`, `GET /api/categorias` y
-  `GET /api/productos/{id}/imagen` son públicos. Las escrituras y la subida o
-  borrado de imagen exigen `productos:administrar`.
+  `GET /api/departamentos`, `GET /api/departamentos/{id}`,
+  `GET /api/categorias`, `GET /api/categorias/{id}` y
+  `GET /api/productos/{id}/imagen` son públicos. Las escrituras (productos,
+  catálogos e imágenes) exigen `productos:administrar`.
 - `cmd/identidad-dev` (perfil `dev`) emite tokens y sirve un JWKS local para
   probar sin esperar al servicio de Identidad; no entra en la imagen de
   producción.
@@ -173,7 +174,15 @@ defecto. No hay formato de error propio.
 | `operationId` | Método | Ruta | Códigos |
 |---|---|---|---|
 | `listar-departamentos` | `GET` | `/api/departamentos` | `200` |
+| `obtener-departamento` | `GET` | `/api/departamentos/{id}` | `200`, `404` |
+| `crear-departamento` | `POST` | `/api/departamentos` | `201`, `422` |
+| `actualizar-departamento` | `PATCH` | `/api/departamentos/{id}` | `200`, `404`, `422` |
+| `eliminar-departamento` | `DELETE` | `/api/departamentos/{id}` | `204`, `404`, `422` |
 | `listar-categorias` | `GET` | `/api/categorias` | `200` |
+| `obtener-categoria` | `GET` | `/api/categorias/{id}` | `200`, `404` |
+| `crear-categoria` | `POST` | `/api/categorias` | `201`, `422` |
+| `actualizar-categoria` | `PATCH` | `/api/categorias/{id}` | `200`, `404`, `422` |
+| `eliminar-categoria` | `DELETE` | `/api/categorias/{id}` | `204`, `404`, `422` |
 | `crear-producto` | `POST` | `/api/productos` | `201`, `422` |
 | `listar-productos` | `GET` | `/api/productos` | `200`, `422` |
 | `obtener-producto` | `GET` | `/api/productos/{id}` | `200`, `404`, `422` |
@@ -191,8 +200,13 @@ Filtros del listado: `categoria_id` (UUID de una categoría), `departamento_id`
 (UUID del departamento) y `permite_venta`. El filtro de categoría es singular a
 propósito; el producto guarda una lista.
 
-`DELETE` es **baja lógica**: marca `activo = false`. El producto deja de listarse
-y de responderse por ID, pero no se borra. Repetir el `DELETE` es idempotente.
+`DELETE` es **baja lógica** en productos: marca `activo = false`. El producto deja
+de listarse y de responderse por ID, pero no se borra. Repetir el `DELETE` es
+idempotente.
+
+En departamentos y categorías el `DELETE` es **físico** y solo procede si ningún
+producto los referencia; si está en uso responde `422`. El `codigo` del
+departamento es inmutable porque forma el prefijo del SKU.
 
 ## Estado actual y pendientes
 

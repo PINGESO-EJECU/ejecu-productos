@@ -225,10 +225,137 @@ func (m *Memoria) ListarDepartamentos(_ context.Context) ([]Departamento, error)
 	return append([]Departamento(nil), m.departamentos...), nil
 }
 
+func (m *Memoria) ObtenerDepartamento(_ context.Context, id string) (Departamento, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	departamento, existe := m.departamentoPorID(id)
+	if !existe {
+		return Departamento{}, ErrDepartamentoNoEncontrado
+	}
+	return departamento, nil
+}
+
+func (m *Memoria) CrearDepartamento(_ context.Context, entrada NuevoDepartamento) (Departamento, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, departamento := range m.departamentos {
+		if departamento.Codigo == entrada.Codigo {
+			return Departamento{}, ErrDepartamentoCodigoDuplicado
+		}
+	}
+	departamento := Departamento{ID: nuevoUUID(), Codigo: entrada.Codigo, Nombre: entrada.Nombre}
+	m.departamentos = append(m.departamentos, departamento)
+	m.secuencias[departamento.ID] = 0
+	return departamento, nil
+}
+
+func (m *Memoria) ActualizarDepartamento(_ context.Context, id string, cambios CambiosDepartamento) (Departamento, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.departamentos {
+		if m.departamentos[i].ID != id {
+			continue
+		}
+		if cambios.Nombre != nil {
+			m.departamentos[i].Nombre = *cambios.Nombre
+		}
+		return m.departamentos[i], nil
+	}
+	return Departamento{}, ErrDepartamentoNoEncontrado
+}
+
+func (m *Memoria) EliminarDepartamento(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	indice := -1
+	for i := range m.departamentos {
+		if m.departamentos[i].ID == id {
+			indice = i
+			break
+		}
+	}
+	if indice == -1 {
+		return ErrDepartamentoNoEncontrado
+	}
+	for _, producto := range m.productos {
+		if producto.DepartamentoID == id {
+			return ErrDepartamentoEnUso
+		}
+	}
+	m.departamentos = append(m.departamentos[:indice], m.departamentos[indice+1:]...)
+	delete(m.secuencias, id)
+	return nil
+}
+
 func (m *Memoria) ListarCategorias(_ context.Context) ([]Categoria, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return append([]Categoria(nil), m.categorias...), nil
+}
+
+func (m *Memoria) ObtenerCategoria(_ context.Context, id string) (Categoria, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	categoria, existe := m.categoriaPorID(id)
+	if !existe {
+		return Categoria{}, ErrCategoriaNoEncontrada
+	}
+	return categoria, nil
+}
+
+func (m *Memoria) CrearCategoria(_ context.Context, entrada NuevoCategoria) (Categoria, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, categoria := range m.categorias {
+		if categoria.Nombre == entrada.Nombre {
+			return Categoria{}, ErrCategoriaNombreDuplicado
+		}
+	}
+	categoria := Categoria{ID: nuevoUUID(), Nombre: entrada.Nombre}
+	m.categorias = append(m.categorias, categoria)
+	return categoria, nil
+}
+
+func (m *Memoria) ActualizarCategoria(_ context.Context, id string, cambios CambiosCategoria) (Categoria, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.categorias {
+		if m.categorias[i].ID != id {
+			continue
+		}
+		if cambios.Nombre != nil {
+			for j, categoria := range m.categorias {
+				if j != i && categoria.Nombre == *cambios.Nombre {
+					return Categoria{}, ErrCategoriaNombreDuplicado
+				}
+			}
+			m.categorias[i].Nombre = *cambios.Nombre
+		}
+		return m.categorias[i], nil
+	}
+	return Categoria{}, ErrCategoriaNoEncontrada
+}
+
+func (m *Memoria) EliminarCategoria(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	indice := -1
+	for i := range m.categorias {
+		if m.categorias[i].ID == id {
+			indice = i
+			break
+		}
+	}
+	if indice == -1 {
+		return ErrCategoriaNoEncontrada
+	}
+	for _, producto := range m.productos {
+		if contiene(producto.CategoriaIDs, id) {
+			return ErrCategoriaEnUso
+		}
+	}
+	m.categorias = append(m.categorias[:indice], m.categorias[indice+1:]...)
+	return nil
 }
 
 func (m *Memoria) departamentoPorID(id string) (Departamento, bool) {
@@ -238,6 +365,15 @@ func (m *Memoria) departamentoPorID(id string) (Departamento, bool) {
 		}
 	}
 	return Departamento{}, false
+}
+
+func (m *Memoria) categoriaPorID(id string) (Categoria, bool) {
+	for _, categoria := range m.categorias {
+		if categoria.ID == id {
+			return categoria, true
+		}
+	}
+	return Categoria{}, false
 }
 
 func (m *Memoria) validarCategorias(ids []string) error {
@@ -254,12 +390,8 @@ func (m *Memoria) validarCategorias(ids []string) error {
 }
 
 func (m *Memoria) existeCategoria(id string) bool {
-	for _, categoria := range m.categorias {
-		if categoria.ID == id {
-			return true
-		}
-	}
-	return false
+	_, existe := m.categoriaPorID(id)
+	return existe
 }
 
 func contiene(valores []string, buscado string) bool {

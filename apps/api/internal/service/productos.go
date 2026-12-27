@@ -34,7 +34,15 @@ type ServicioProductos interface {
 	EliminarImagen(ctx context.Context, productoID string) error
 	ObtenerImagen(ctx context.Context, productoID string) (store.ImagenProducto, []byte, error)
 	ListarDepartamentos(ctx context.Context) ([]store.Departamento, error)
+	ObtenerDepartamento(ctx context.Context, id string) (store.Departamento, error)
+	CrearDepartamento(ctx context.Context, entrada store.NuevoDepartamento) (store.Departamento, error)
+	ActualizarDepartamento(ctx context.Context, id string, cambios store.CambiosDepartamento) (store.Departamento, error)
+	EliminarDepartamento(ctx context.Context, id string) error
 	ListarCategorias(ctx context.Context) ([]store.Categoria, error)
+	ObtenerCategoria(ctx context.Context, id string) (store.Categoria, error)
+	CrearCategoria(ctx context.Context, entrada store.NuevoCategoria) (store.Categoria, error)
+	ActualizarCategoria(ctx context.Context, id string, cambios store.CambiosCategoria) (store.Categoria, error)
+	EliminarCategoria(ctx context.Context, id string) error
 }
 
 // Servicio implementa las reglas sobre un almacén. No conoce SQL ni HTTP.
@@ -205,9 +213,50 @@ func (s *Servicio) ListarDepartamentos(ctx context.Context) ([]store.Departament
 	return s.almacen.ListarDepartamentos(ctx)
 }
 
+// ObtenerDepartamento devuelve un departamento por su identificador.
+func (s *Servicio) ObtenerDepartamento(ctx context.Context, id string) (store.Departamento, error) {
+	return s.almacen.ObtenerDepartamento(ctx, id)
+}
+
+// CrearDepartamento incorpora un departamento al catálogo.
+func (s *Servicio) CrearDepartamento(ctx context.Context, entrada store.NuevoDepartamento) (store.Departamento, error) {
+	return s.almacen.CrearDepartamento(ctx, entrada)
+}
+
+// ActualizarDepartamento cambia el nombre visible del departamento. El código
+// es inmutable porque forma el prefijo del SKU de sus productos.
+func (s *Servicio) ActualizarDepartamento(ctx context.Context, id string, cambios store.CambiosDepartamento) (store.Departamento, error) {
+	return s.almacen.ActualizarDepartamento(ctx, id, cambios)
+}
+
+// EliminarDepartamento borra un departamento solo si no tiene productos.
+func (s *Servicio) EliminarDepartamento(ctx context.Context, id string) error {
+	return s.almacen.EliminarDepartamento(ctx, id)
+}
+
 // ListarCategorias devuelve el catálogo de categorías.
 func (s *Servicio) ListarCategorias(ctx context.Context) ([]store.Categoria, error) {
 	return s.almacen.ListarCategorias(ctx)
+}
+
+// ObtenerCategoria devuelve una categoría por su identificador.
+func (s *Servicio) ObtenerCategoria(ctx context.Context, id string) (store.Categoria, error) {
+	return s.almacen.ObtenerCategoria(ctx, id)
+}
+
+// CrearCategoria incorpora una categoría al catálogo.
+func (s *Servicio) CrearCategoria(ctx context.Context, entrada store.NuevoCategoria) (store.Categoria, error) {
+	return s.almacen.CrearCategoria(ctx, entrada)
+}
+
+// ActualizarCategoria cambia el nombre visible de la categoría.
+func (s *Servicio) ActualizarCategoria(ctx context.Context, id string, cambios store.CambiosCategoria) (store.Categoria, error) {
+	return s.almacen.ActualizarCategoria(ctx, id, cambios)
+}
+
+// EliminarCategoria borra una categoría solo si ningún producto la usa.
+func (s *Servicio) EliminarCategoria(ctx context.Context, id string) error {
+	return s.almacen.EliminarCategoria(ctx, id)
 }
 
 func validarPrecioDeVenta(permiteVenta bool, precio *int64) error {

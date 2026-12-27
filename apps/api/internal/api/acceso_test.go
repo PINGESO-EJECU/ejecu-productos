@@ -117,7 +117,9 @@ func TestAccesoPublicoInvitado(t *testing.T) {
 	for _, ruta := range []string{
 		"/api/productos",
 		"/api/departamentos",
+		"/api/departamentos/" + departamentoBebidas,
 		"/api/categorias",
+		"/api/categorias/" + categoriaBebidas,
 		"/api/productos/" + productoDemoID,
 	} {
 		rec := pedirCon(t, mux, http.MethodGet, ruta, "", "")
@@ -207,6 +209,34 @@ func TestAccesoEscrituras(t *testing.T) {
 			},
 			estadoAdmin: http.StatusNoContent, estadoDenegado: http.StatusForbidden,
 		},
+		{
+			nombre: "POST /api/departamentos",
+			peticion: func(mux *http.ServeMux, token string) *httptest.ResponseRecorder {
+				return pedirCon(t, mux, http.MethodPost, "/api/departamentos", token, `{"codigo":"LIM","nombre":"Limpieza"}`)
+			},
+			estadoAdmin: http.StatusCreated, estadoDenegado: http.StatusForbidden,
+		},
+		{
+			nombre: "PATCH /api/departamentos/{id}",
+			peticion: func(mux *http.ServeMux, token string) *httptest.ResponseRecorder {
+				return pedirCon(t, mux, http.MethodPatch, "/api/departamentos/"+departamentoBebidas, token, `{"nombre":"Bebidas"}`)
+			},
+			estadoAdmin: http.StatusOK, estadoDenegado: http.StatusForbidden,
+		},
+		{
+			nombre: "POST /api/categorias",
+			peticion: func(mux *http.ServeMux, token string) *httptest.ResponseRecorder {
+				return pedirCon(t, mux, http.MethodPost, "/api/categorias", token, `{"nombre":"Labiales"}`)
+			},
+			estadoAdmin: http.StatusCreated, estadoDenegado: http.StatusForbidden,
+		},
+		{
+			nombre: "PATCH /api/categorias/{id}",
+			peticion: func(mux *http.ServeMux, token string) *httptest.ResponseRecorder {
+				return pedirCon(t, mux, http.MethodPatch, "/api/categorias/"+categoriaBebidas, token, `{"nombre":"Cafetería"}`)
+			},
+			estadoAdmin: http.StatusOK, estadoDenegado: http.StatusForbidden,
+		},
 	}
 
 	for perfil, token := range tokens {
@@ -285,8 +315,10 @@ func TestContratoDeclaraSeguridadYPermisos(t *testing.T) {
 		"/api/productos":             {http.MethodGet: false, http.MethodPost: true},
 		"/api/productos/{id}":        {http.MethodGet: false, http.MethodPatch: true, http.MethodDelete: true},
 		"/api/productos/{id}/imagen": {http.MethodGet: false, http.MethodPost: true, http.MethodDelete: true},
-		"/api/departamentos":         {http.MethodGet: false},
-		"/api/categorias":            {http.MethodGet: false},
+		"/api/departamentos":         {http.MethodGet: false, http.MethodPost: true},
+		"/api/departamentos/{id}":    {http.MethodGet: false, http.MethodPatch: true, http.MethodDelete: true},
+		"/api/categorias":            {http.MethodGet: false, http.MethodPost: true},
+		"/api/categorias/{id}":       {http.MethodGet: false, http.MethodPatch: true, http.MethodDelete: true},
 	}
 
 	for ruta, metodos := range operacionesPorRuta {

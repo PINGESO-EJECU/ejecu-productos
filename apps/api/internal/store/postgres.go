@@ -135,10 +135,38 @@ const (
 		SELECT id::text, codigo, nombre
 		FROM departamentos
 		ORDER BY codigo ASC`
-	queryListarCategorias = `
+	queryObtenerDepartamento = `
+		SELECT id::text, codigo, nombre
+		FROM departamentos
+		WHERE id = $1`
+	queryCrearDepartamento = `
+		INSERT INTO departamentos (id, codigo, nombre)
+		VALUES (gen_random_uuid(), $1, $2)
+		RETURNING id::text, codigo, nombre`
+	queryActualizarDepartamento = `
+		UPDATE departamentos
+		SET nombre = COALESCE($2::text, nombre)
+		WHERE id = $1
+		RETURNING id::text, codigo, nombre`
+	queryEliminarDepartamento = `DELETE FROM departamentos WHERE id = $1`
+	queryListarCategorias     = `
 		SELECT id::text, nombre
 		FROM categorias
 		ORDER BY nombre ASC`
+	queryObtenerCategoria = `
+		SELECT id::text, nombre
+		FROM categorias
+		WHERE id = $1`
+	queryCrearCategoria = `
+		INSERT INTO categorias (id, nombre)
+		VALUES (gen_random_uuid(), $1)
+		RETURNING id::text, nombre`
+	queryActualizarCategoria = `
+		UPDATE categorias
+		SET nombre = COALESCE($2::text, nombre)
+		WHERE id = $1
+		RETURNING id::text, nombre`
+	queryEliminarCategoria = `DELETE FROM categorias WHERE id = $1`
 )
 
 type ejecutor interface {
@@ -414,6 +442,56 @@ func (p *Postgres) ListarDepartamentos(ctx context.Context) ([]Departamento, err
 	return departamentos, nil
 }
 
+func (p *Postgres) ObtenerDepartamento(ctx context.Context, id string) (Departamento, error) {
+	var d Departamento
+	err := p.db.QueryRow(ctx, queryObtenerDepartamento, id).Scan(&d.ID, &d.Codigo, &d.Nombre)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Departamento{}, ErrDepartamentoNoEncontrado
+	}
+	if err != nil {
+		return Departamento{}, err
+	}
+	return d, nil
+}
+
+func (p *Postgres) CrearDepartamento(ctx context.Context, entrada NuevoDepartamento) (Departamento, error) {
+	var d Departamento
+	err := p.db.QueryRow(ctx, queryCrearDepartamento, entrada.Codigo, entrada.Nombre).Scan(&d.ID, &d.Codigo, &d.Nombre)
+	if esErrorPg(err, pgCodigoUnique) {
+		return Departamento{}, ErrDepartamentoCodigoDuplicado
+	}
+	if err != nil {
+		return Departamento{}, err
+	}
+	return d, nil
+}
+
+func (p *Postgres) ActualizarDepartamento(ctx context.Context, id string, cambios CambiosDepartamento) (Departamento, error) {
+	var d Departamento
+	err := p.db.QueryRow(ctx, queryActualizarDepartamento, id, cambios.Nombre).Scan(&d.ID, &d.Codigo, &d.Nombre)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Departamento{}, ErrDepartamentoNoEncontrado
+	}
+	if err != nil {
+		return Departamento{}, err
+	}
+	return d, nil
+}
+
+func (p *Postgres) EliminarDepartamento(ctx context.Context, id string) error {
+	tag, err := p.db.Exec(ctx, queryEliminarDepartamento, id)
+	if esErrorPg(err, pgCodigoFK) {
+		return ErrDepartamentoEnUso
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrDepartamentoNoEncontrado
+	}
+	return nil
+}
+
 func (p *Postgres) ListarCategorias(ctx context.Context) ([]Categoria, error) {
 	rows, err := p.db.Query(ctx, queryListarCategorias)
 	if err != nil {
@@ -433,6 +511,59 @@ func (p *Postgres) ListarCategorias(ctx context.Context) ([]Categoria, error) {
 		return nil, err
 	}
 	return categorias, nil
+}
+
+func (p *Postgres) ObtenerCategoria(ctx context.Context, id string) (Categoria, error) {
+	var c Categoria
+	err := p.db.QueryRow(ctx, queryObtenerCategoria, id).Scan(&c.ID, &c.Nombre)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Categoria{}, ErrCategoriaNoEncontrada
+	}
+	if err != nil {
+		return Categoria{}, err
+	}
+	return c, nil
+}
+
+func (p *Postgres) CrearCategoria(ctx context.Context, entrada NuevoCategoria) (Categoria, error) {
+	var c Categoria
+	err := p.db.QueryRow(ctx, queryCrearCategoria, entrada.Nombre).Scan(&c.ID, &c.Nombre)
+	if esErrorPg(err, pgCodigoUnique) {
+		return Categoria{}, ErrCategoriaNombreDuplicado
+	}
+	if err != nil {
+		return Categoria{}, err
+	}
+	return c, nil
+}
+
+func (p *Postgres) ActualizarCategoria(ctx context.Context, id string, cambios CambiosCategoria) (Categoria, error) {
+	var c Categoria
+	err := p.db.QueryRow(ctx, queryActualizarCategoria, id, cambios.Nombre).Scan(&c.ID, &c.Nombre)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Categoria{}, ErrCategoriaNoEncontrada
+	}
+	if esErrorPg(err, pgCodigoUnique) {
+		return Categoria{}, ErrCategoriaNombreDuplicado
+	}
+	if err != nil {
+		return Categoria{}, err
+	}
+	return c, nil
+}
+
+func (p *Postgres) EliminarCategoria(ctx context.Context, id string) error {
+	tag, err := p.db.Exec(ctx, queryEliminarCategoria, id)
+	if esErrorPg(err, pgCodigoFK) {
+		return ErrCategoriaEnUso
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrCategoriaNoEncontrada
+	}
+	return nil
 }
 
 func construirConsultaListar(filtros Filtros) (string, []any) {
@@ -673,4 +804,9 @@ func traducirErrorProducto(err error) error {
 		}
 	}
 	return err
+}
+
+func esErrorPg(err error, codigo string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == codigo
 }
