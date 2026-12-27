@@ -202,6 +202,17 @@ jobs:
       - name: buenas practicas de imagen de migraciones (dockle)
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock goodwithtech/dockle:${DOCKLE_VERSION} --exit-code 1 --exit-level warn migrate:ci
 
+      - name: guardar imagenes escaneadas
+        run: docker save -o imagenes-ci.tar api:ci migrate:ci
+
+      - name: subir imagenes escaneadas como artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imagenes-ci
+          path: imagenes-ci.tar
+          retention-days: 1
+          if-no-files-found: error
+
   publicar:
     needs: imagen
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -216,11 +227,14 @@ jobs:
         id: vars
         run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - name: construir imagen de la api
-        run: docker build --pull -f apps/api/Dockerfile --build-arg VERSION=${{ steps.vars.outputs.short_sha }} -t api:ci .
+      - name: descargar imagenes escaneadas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagenes-ci
+          path: .
 
-      - name: construir imagen de migraciones
-        run: docker build --pull -f apps/api/Dockerfile.migrate -t migrate:ci .
+      - name: cargar imagenes escaneadas
+        run: docker load -i imagenes-ci.tar
 
       - name: iniciar sesión en GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
