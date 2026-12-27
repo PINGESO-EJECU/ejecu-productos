@@ -264,6 +264,14 @@ func errorDeDominio(err error) error {
 		return huma.Error422UnprocessableEntity("El departamento tiene productos asociados y no se puede eliminar.")
 	case errors.Is(err, store.ErrCategoriaEnUso):
 		return huma.Error422UnprocessableEntity("La categoría tiene productos asociados y no se puede eliminar.")
+	case errors.Is(err, store.ErrNombreRequerido):
+		return huma.Error422UnprocessableEntity(
+			"El nombre es obligatorio.",
+			&huma.ErrorDetail{
+				Location: "body.nombre",
+				Message:  "El nombre no puede estar vacío.",
+			},
+		)
 	case errors.Is(err, store.ErrProductoNoExiste):
 		return huma.Error404NotFound("Producto no encontrado.")
 	case errors.Is(err, store.ErrPrecioRequerido):
