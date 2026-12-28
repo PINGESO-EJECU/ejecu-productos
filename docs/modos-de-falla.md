@@ -23,11 +23,11 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Imagen vacía o corrupta | Service (`DecodeConfig`) | `422` | `POST` de archivo vacío o PNG truncado |
 | Imagen demasiado grande | Handler + service (`MaxImagenBytes`) | `413` | `POST` de archivo de más de 5 MB |
 | Dos subidas simultáneas al mismo producto | Upsert de metadata + limpieza best-effort | Última gana; puede quedar archivo huérfano | Anotado abajo; no bloquea la operación |
-| Escritura sin token o token inválido | Middleware `autorizar` + validador JWT | `401` | Matriz en `acceso_test.go` (sin token, expirado, otra llave, otra audiencia) |
-| Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `sin-permisos` y token con otro permiso en `acceso_test.go` |
+| Escritura sin token o token inválido | Middleware `autorizar` + validador JWT | `401` | Matriz en `acceso_test.go` (sin token, expirado, otra llave, otra audiencia) y e2e, sección 6 |
+| Escritura con token sin `productos:administrar` | Middleware `autorizar` (`x-permiso`) | `403` | Perfiles `sin-permisos` y token con otro permiso en `acceso_test.go` y e2e, sección 6 |
 | `GET` de invitado | Operaciones sin `x-permiso` | `200` sin token | `GET` de productos, catálogos e imagen en `acceso_test.go` |
 | Vender con `permite_venta=false` | Service del flujo de venta (fuera de este servicio) | Lo define ventas; no se usa `409` | Cuando exista el endpoint de venta |
-| Código de departamento o nombre de categoría duplicado | `UNIQUE` en PostgreSQL + store | `422` con detalle en `body.codigo` o `body.nombre` | `POST` repetido; `PATCH` de categoría a un nombre existente |
+| Código de departamento o nombre de categoría duplicado | `UNIQUE` en PostgreSQL + store; en categorías, índice único sobre `lower(nombre)` | `422` con detalle en `body.codigo` o `body.nombre` | `POST` repetido; `PATCH` de categoría a un nombre existente; altas simultáneas (sección 14) |
 | `DELETE` de departamento o categoría en uso | FK `RESTRICT` + store | `422` | Eliminar `BEB` o una categoría con productos |
 | `GET`/`PATCH`/`DELETE` de catálogo inexistente | Store (`pgx.ErrNoRows` / 0 filas) | `404` | Usar un UUID válido inexistente |
 
@@ -200,7 +200,9 @@ del archivo, mandar un SVG, un archivo vacío o uno truncado.
 
 **Cómo se verifica.** Tests de service y API cubren archivo vacío, texto, PNG
 truncado, más de 5 MB, `alt` de más de 200 caracteres, reemplazo y `DELETE`
-idempotente (`204` dos veces).
+idempotente (`204` dos veces). El e2e (sección 7) repite el ciclo completo contra
+PostgreSQL y disco reales, y confirma que un archivo rechazado no toca la imagen
+que ya estaba.
 
 ## 12. Dos subidas simultáneas al mismo producto
 
@@ -236,6 +238,27 @@ pero sin `productos:administrar`. También puede intentar leer como invitado.
 perfiles (`admin`, `sin-permisos` y token con otro permiso), tokens expirados,
 firma de otra llave, otra audiencia, token mal formado, cookie `sesion`, falla
 cerrada sin validador, JWKS caído y los `GET` públicos de invitado.
+
+**Cómo se verifica en e2e.**
+- 6 tokens que no permiten escribir contra las 11 escrituras de la API: `401` o
+  `403` según el caso, y los `GET` responden `200` sin token.
+- Después de los rechazos, el producto y los catálogos siguen iguales y no se
+  consumió ningún correlativo.
+- Verificado rompiendo la protección (28-12-2026): sin la revisión del permiso en
+  `autorizar`, el e2e falla porque los tokens sin `productos:administrar` crean,
+  cambian y borran datos. Se revirtió el cambio.
+
+## 14. Categorías repetidas con altas simultáneas
+
+**Por qué pasa.** Dos personas crean la misma categoría al mismo tiempo, o con
+distintas mayúsculas (`Perfumes` y `PERFUMES`). Si solo se consultara antes de
+insertar, ambas pasarían la revisión.
+
+**Cómo se previene.** El índice único sobre `lower(nombre)` (migración `00004`)
+deja entrar una sola. La violación `23505` se traduce a `422` en `body.nombre`.
+
+**Cómo se verifica en e2e.** 10 `POST` simultáneos del mismo nombre, la mitad en
+mayúsculas: un `201` y nueve `422` (sección 9 del golden).
 
 ## Esquema actual
 

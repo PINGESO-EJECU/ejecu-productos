@@ -58,6 +58,10 @@ func TestEscenarioProductos(t *testing.T) {
 	rechazosSinEfectos(t, r)
 	actualizacionConEstadoFinal(t, r, idsPorSKU["BEB-000001"])
 	bajaLogica(t, r, idsPorSKU["BEB-000001"])
+	accesoPorToken(t, r)
+	imagenDeProducto(t, r)
+	catalogoDepartamentos(t, r)
+	catalogoCategorias(t, r)
 
 	compararConGolden(t, r.String())
 }

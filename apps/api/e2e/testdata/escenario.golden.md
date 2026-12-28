@@ -36,3 +36,68 @@
 - GET después del DELETE → 404
 - segundo DELETE → 204
 - productos activos listados: 21
+
+## 6. Acceso según el token
+
+- alta como admin → 201 · BEB-000022
+- sin token: escrituras → 401 × 11
+- token expirado: escrituras → 401 × 11
+- firma de otra llave: escrituras → 401 × 11
+- token de otra audiencia: escrituras → 401 × 11
+- token sin permisos: escrituras → 403 × 11
+- token con otro permiso: escrituras → 403 × 11
+- lecturas sin token → 200 × 6
+- el producto sigue igual → 200 · BEB-000022 · "Protegido" · sin precio · a la venta: false
+- imagen del producto → 404
+- departamentos: 2
+- categorías: 2
+- siguiente alta como admin → 201 · BEB-000023
+
+## 7. Imagen principal
+
+- alta → 201 · BEB-000024
+- GET antes de subirla → 404
+- subir PNG → 200 · alt "Foto de prueba"
+- GET imagen_url → 200 · image/png · mismos bytes: true
+- caché: public, max-age=31536000, immutable
+- GET con el ETag recibido → 304
+- reemplazar por JPEG → 200 · cambia la URL: true
+- GET con el ETag anterior → 200
+- subir texto con nombre de imagen → 415
+- subir archivo vacío → 422
+- subir PNG cortado → 422
+- subir más de 5 MB → 413
+- después de los rechazos → 200 · image/jpeg · mismos bytes: true
+- DELETE → 204
+- segundo DELETE → 204
+- GET después del DELETE → 404
+- el producto sigue activo → 200 · sin imagen: true
+
+## 8. Departamentos
+
+- crear LIM con espacios alrededor del nombre → 201 · LIM · "Limpieza"
+- código repetido → 422 en body.codigo
+- código en minúsculas → 422 en body.codigo
+- nombre con solo espacios → 422 en body.nombre
+- cambiar el código → 422 en body.codigo
+- primer producto → 201 · LIM-000001
+- renombrar → 200 · LIM · "Aseo"
+- borrar con un producto activo → 422
+- dar de baja el producto → 204
+- borrar con el producto dado de baja → 422
+- borrar uno sin productos → 204
+- GET después de borrarlo → 404
+- borrarlo otra vez → 404
+
+## 9. Categorías
+
+- crear → 201 · "Labiales"
+- repetida en mayúsculas → 422 en body.nombre
+- repetida con tilde en mayúsculas → 422 en body.nombre
+- nombre con solo espacios → 422 en body.nombre
+- renombrar a una que ya existe → 422 en body.nombre
+- 10 altas simultáneas del mismo nombre → 201 × 1, 422 × 9
+- cambiar solo sus mayúsculas → 200 · "LABIALES"
+- borrar una con productos → 422
+- borrar una sin productos → 204
+- borrarla otra vez → 404
