@@ -48,6 +48,7 @@
 - token con otro permiso: escrituras → 403 × 11
 - lecturas sin token → 200 × 6
 - el producto sigue igual → 200 · BEB-000022 · "Protegido" · sin precio · a la venta: false
+- imagen del producto → 404
 - departamentos: 2
 - categorías: 2
 - siguiente alta como admin → 201 · BEB-000023

@@ -71,7 +71,11 @@ func accesoPorToken(t *testing.T, r *reporte) {
 	}
 	estados := map[int]int{}
 	for _, ruta := range lecturas {
-		estados[pedirComo(t, "", http.MethodGet, ruta, nil, nil)]++
+		estadoLectura := pedirComo(t, "", http.MethodGet, ruta, nil, nil)
+		estados[estadoLectura]++
+		if estadoLectura != http.StatusOK {
+			t.Errorf("GET %s sin token: se esperaba 200 y llegó %d", ruta, estadoLectura)
+		}
 	}
 	r.linea("- lecturas sin token → %s", contarEstados(estados))
 
@@ -79,6 +83,12 @@ func accesoPorToken(t *testing.T, r *reporte) {
 	var final producto
 	estado = pedirJSON(t, http.MethodGet, rutaProducto, nil, &final)
 	r.linea("- el producto sigue igual → %d · %s", estado, final.resumen())
+
+	estadoImagen := leerImagen(t, urlAPI+rutaProducto+"/imagen", "").estado
+	r.linea("- imagen del producto → %d", estadoImagen)
+	if estadoImagen != http.StatusNotFound {
+		t.Errorf("los rechazos de acceso no deben crear imagen: se esperaba 404 y llegó %d", estadoImagen)
+	}
 
 	var totales struct {
 		Total int `json:"total"`
