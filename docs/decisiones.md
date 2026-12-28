@@ -182,8 +182,9 @@ El detalle completo está en
 
 - **Excepción eliminada:** `GHSA-587h-7wmj-h5pm` se quitó de
   `package.json` (`pnpm.auditConfig.ignoreGhsas`) el 2026-12-27. Según OSV el
-  aviso afecta a Vite 8.3.0–8.3.2 y el catálogo fija Vite 8.1.7, por lo que no
-  aplicaba a nuestra versión.
+  aviso es de `launch-editor`, que Vite incluye, y en la línea 8.1 afecta a las
+  versiones anteriores a 8.1.6. Nos aplicaba con Vite 8.1.5 y quedó corregido al
+  subir a 8.1.7.
 - **Verificación:** `pnpm audit --audit-level high` pasa sin vulnerabilidades
   altas ni críticas. Quedan 3 avisos `moderate` de Vitest 4.1.10
   (`@vitest/mocker`, herramientas de desarrollo; no se distribuyen en el bundle
