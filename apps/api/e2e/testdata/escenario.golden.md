@@ -36,3 +36,18 @@
 - GET después del DELETE → 404
 - segundo DELETE → 204
 - productos activos listados: 21
+
+## 6. Acceso según el token
+
+- alta como admin → 201 · BEB-000022
+- sin token: escrituras → 401 × 11
+- token expirado: escrituras → 401 × 11
+- firma de otra llave: escrituras → 401 × 11
+- token de otra audiencia: escrituras → 401 × 11
+- token sin permisos: escrituras → 403 × 11
+- token con otro permiso: escrituras → 403 × 11
+- lecturas sin token → 200 × 6
+- el producto sigue igual → 200 · BEB-000022 · "Protegido" · sin precio · a la venta: false
+- departamentos: 2
+- categorías: 2
+- siguiente alta como admin → 201 · BEB-000023
