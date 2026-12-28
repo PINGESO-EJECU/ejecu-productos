@@ -51,3 +51,23 @@
 - departamentos: 2
 - categorías: 2
 - siguiente alta como admin → 201 · BEB-000023
+
+## 7. Imagen principal
+
+- alta → 201 · BEB-000024
+- GET antes de subirla → 404
+- subir PNG → 200 · alt "Foto de prueba"
+- GET imagen_url → 200 · image/png · mismos bytes: true
+- caché: public, max-age=31536000, immutable
+- GET con el ETag recibido → 304
+- reemplazar por JPEG → 200 · cambia la URL: true
+- GET con el ETag anterior → 200
+- subir texto con nombre de imagen → 415
+- subir archivo vacío → 422
+- subir PNG cortado → 422
+- subir más de 5 MB → 413
+- después de los rechazos → 200 · image/jpeg · mismos bytes: true
+- DELETE → 204
+- segundo DELETE → 204
+- GET después del DELETE → 404
+- el producto sigue activo → 200 · sin imagen: true
