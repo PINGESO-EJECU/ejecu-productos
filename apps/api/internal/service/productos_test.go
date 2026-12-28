@@ -425,3 +425,72 @@ func TestImagenes(t *testing.T) {
 		}
 	})
 }
+
+func TestCatalogoNombres(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("departamento vacio o solo espacios", func(t *testing.T) {
+		servicio := nuevoServicio()
+		_, err := servicio.CrearDepartamento(ctx, store.NuevoDepartamento{Codigo: "LIM", Nombre: "   "})
+		if !errors.Is(err, store.ErrNombreRequerido) {
+			t.Fatalf("esperaba ErrNombreRequerido, obtuve %v", err)
+		}
+	})
+
+	t.Run("departamento recorta y actualiza", func(t *testing.T) {
+		servicio := nuevoServicio()
+		creado, err := servicio.CrearDepartamento(ctx, store.NuevoDepartamento{Codigo: "LIM", Nombre: "  Limpieza  "})
+		if err != nil || creado.Nombre != "Limpieza" {
+			t.Fatalf("crear inesperado: %+v, err=%v", creado, err)
+		}
+		vacio := "   "
+		if _, err := servicio.ActualizarDepartamento(ctx, creado.ID, store.CambiosDepartamento{Nombre: &vacio}); !errors.Is(err, store.ErrNombreRequerido) {
+			t.Fatalf("esperaba ErrNombreRequerido, obtuve %v", err)
+		}
+		nombre := "  Aseo  "
+		actualizado, err := servicio.ActualizarDepartamento(ctx, creado.ID, store.CambiosDepartamento{Nombre: &nombre})
+		if err != nil || actualizado.Nombre != "Aseo" {
+			t.Fatalf("actualizar inesperado: %+v, err=%v", actualizado, err)
+		}
+	})
+
+	t.Run("categoria vacia o solo espacios", func(t *testing.T) {
+		servicio := nuevoServicio()
+		_, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "   "})
+		if !errors.Is(err, store.ErrNombreRequerido) {
+			t.Fatalf("esperaba ErrNombreRequerido, obtuve %v", err)
+		}
+	})
+
+	t.Run("categoria recorta y actualiza", func(t *testing.T) {
+		servicio := nuevoServicio()
+		creada, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "  Labiales  "})
+		if err != nil || creada.Nombre != "Labiales" {
+			t.Fatalf("crear inesperado: %+v, err=%v", creada, err)
+		}
+		vacio := "   "
+		if _, err := servicio.ActualizarCategoria(ctx, creada.ID, store.CambiosCategoria{Nombre: &vacio}); !errors.Is(err, store.ErrNombreRequerido) {
+			t.Fatalf("esperaba ErrNombreRequerido, obtuve %v", err)
+		}
+		nombre := "  Labiales mate  "
+		actualizada, err := servicio.ActualizarCategoria(ctx, creada.ID, store.CambiosCategoria{Nombre: &nombre})
+		if err != nil || actualizada.Nombre != "Labiales mate" {
+			t.Fatalf("actualizar inesperado: %+v, err=%v", actualizada, err)
+		}
+	})
+
+	t.Run("categoria duplicada sin distinguir mayusculas", func(t *testing.T) {
+		servicio := nuevoServicio()
+		if _, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "cocina"}); !errors.Is(err, store.ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+		creada, err := servicio.CrearCategoria(ctx, store.NuevoCategoria{Nombre: "Labiales"})
+		if err != nil {
+			t.Fatalf("crear inesperado: %v", err)
+		}
+		nombre := "COCINA"
+		if _, err := servicio.ActualizarCategoria(ctx, creada.ID, store.CambiosCategoria{Nombre: &nombre}); !errors.Is(err, store.ErrCategoriaNombreDuplicado) {
+			t.Fatalf("esperaba ErrCategoriaNombreDuplicado, obtuve %v", err)
+		}
+	})
+}

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -254,6 +255,112 @@ func TestCatalogoCategorias(t *testing.T) {
 		rec := ejecutar(t, mux, http.MethodDelete, "/api/categorias/"+idCatalogoInexistente, "")
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("esperaba 404, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+}
+
+func TestCatalogoNombres(t *testing.T) {
+	mux := nuevoMuxDePrueba(t)
+	var departamento Departamento
+	var categoria Categoria
+
+	t.Run("crear departamento con nombre vacio", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/departamentos", `{"codigo":"LIM","nombre":"   "}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("crear departamento recorta espacios", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/departamentos", `{"codigo":"LIM","nombre":"  Limpieza  "}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("esperaba 201, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &departamento); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if departamento.Nombre != "Limpieza" {
+			t.Fatalf("nombre inesperado: %q", departamento.Nombre)
+		}
+	})
+
+	t.Run("actualizar departamento con nombre vacio", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/departamentos/"+departamento.ID, `{"nombre":"   "}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("actualizar departamento recorta espacios", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/departamentos/"+departamento.ID, `{"nombre":"  Aseo  "}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var actualizado Departamento
+		if err := json.Unmarshal(rec.Body.Bytes(), &actualizado); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if actualizado.Nombre != "Aseo" {
+			t.Fatalf("nombre inesperado: %q", actualizado.Nombre)
+		}
+	})
+
+	t.Run("crear categoria con nombre vacio", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/categorias", `{"nombre":"   "}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("crear categoria recorta espacios", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/categorias", `{"nombre":"  Labiales  "}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("esperaba 201, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &categoria); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if categoria.Nombre != "Labiales" {
+			t.Fatalf("nombre inesperado: %q", categoria.Nombre)
+		}
+	})
+
+	t.Run("actualizar categoria con nombre vacio", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/categorias/"+categoria.ID, `{"nombre":"   "}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("actualizar categoria recorta espacios", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/categorias/"+categoria.ID, `{"nombre":"  Labiales mate  "}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("esperaba 200, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+		var actualizada Categoria
+		if err := json.Unmarshal(rec.Body.Bytes(), &actualizada); err != nil {
+			t.Fatalf("respuesta inválida: %v", err)
+		}
+		if actualizada.Nombre != "Labiales mate" {
+			t.Fatalf("nombre inesperado: %q", actualizada.Nombre)
+		}
+	})
+}
+
+func TestCategoriaNombreSinMayusculas(t *testing.T) {
+	mux := nuevoMuxDePrueba(t)
+
+	t.Run("crear duplicada cambiando mayusculas", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPost, "/api/categorias", `{"nombre":"cocina"}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("actualizar duplicada cambiando mayusculas", func(t *testing.T) {
+		rec := ejecutar(t, mux, http.MethodPatch, "/api/categorias/"+categoriaBebidas, `{"nombre":"COCINA"}`)
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "body.nombre") {
+			t.Fatalf("esperaba 422 en body.nombre, obtuve %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 }

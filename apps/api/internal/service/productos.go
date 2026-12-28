@@ -220,12 +220,24 @@ func (s *Servicio) ObtenerDepartamento(ctx context.Context, id string) (store.De
 
 // CrearDepartamento incorpora un departamento al catálogo.
 func (s *Servicio) CrearDepartamento(ctx context.Context, entrada store.NuevoDepartamento) (store.Departamento, error) {
+	nombre, err := normalizarNombreCatalogo(entrada.Nombre)
+	if err != nil {
+		return store.Departamento{}, err
+	}
+	entrada.Nombre = nombre
 	return s.almacen.CrearDepartamento(ctx, entrada)
 }
 
 // ActualizarDepartamento cambia el nombre visible del departamento. El código
 // es inmutable porque forma el prefijo del SKU de sus productos.
 func (s *Servicio) ActualizarDepartamento(ctx context.Context, id string, cambios store.CambiosDepartamento) (store.Departamento, error) {
+	if cambios.Nombre != nil {
+		nombre, err := normalizarNombreCatalogo(*cambios.Nombre)
+		if err != nil {
+			return store.Departamento{}, err
+		}
+		cambios.Nombre = &nombre
+	}
 	return s.almacen.ActualizarDepartamento(ctx, id, cambios)
 }
 
@@ -246,11 +258,23 @@ func (s *Servicio) ObtenerCategoria(ctx context.Context, id string) (store.Categ
 
 // CrearCategoria incorpora una categoría al catálogo.
 func (s *Servicio) CrearCategoria(ctx context.Context, entrada store.NuevoCategoria) (store.Categoria, error) {
+	nombre, err := normalizarNombreCatalogo(entrada.Nombre)
+	if err != nil {
+		return store.Categoria{}, err
+	}
+	entrada.Nombre = nombre
 	return s.almacen.CrearCategoria(ctx, entrada)
 }
 
 // ActualizarCategoria cambia el nombre visible de la categoría.
 func (s *Servicio) ActualizarCategoria(ctx context.Context, id string, cambios store.CambiosCategoria) (store.Categoria, error) {
+	if cambios.Nombre != nil {
+		nombre, err := normalizarNombreCatalogo(*cambios.Nombre)
+		if err != nil {
+			return store.Categoria{}, err
+		}
+		cambios.Nombre = &nombre
+	}
 	return s.almacen.ActualizarCategoria(ctx, id, cambios)
 }
 
@@ -267,4 +291,14 @@ func validarPrecioDeVenta(permiteVenta bool, precio *int64) error {
 		return store.ErrPrecioRequerido
 	}
 	return nil
+}
+
+// normalizarNombreCatalogo recorta espacios y rechaza nombres vacíos tanto al
+// crear como al actualizar departamentos y categorías.
+func normalizarNombreCatalogo(nombre string) (string, error) {
+	nombre = strings.TrimSpace(nombre)
+	if nombre == "" {
+		return "", store.ErrNombreRequerido
+	}
+	return nombre, nil
 }

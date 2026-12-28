@@ -113,6 +113,7 @@ var (
 	ErrCategoriaNoEncontrada       = errors.New("categoría no encontrada")
 	ErrCategoriaNombreDuplicado    = errors.New("el nombre de categoría ya existe")
 	ErrCategoriaEnUso              = errors.New("la categoría tiene productos asociados")
+	ErrNombreRequerido             = errors.New("el nombre es obligatorio")
 	ErrProductoNoExiste            = errors.New("el producto no existe")
 	ErrPrecioRequerido             = errors.New("un producto a la venta necesita precio")
 	ErrSKUConflicto                = errors.New("el SKU ya existe")
