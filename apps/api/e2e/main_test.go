@@ -345,9 +345,9 @@ func puertoLibre() (int, error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// reiniciarDatos deja la base como recién migrada: sin productos y con los
-// correlativos de SKU en cero. Así cada escenario parte del mismo estado,
-// también con go test -count=N.
+// reiniciarDatos deja la base como recién migrada: sin productos, solo con los
+// departamentos y categorías de la migración 00002 y con los correlativos de SKU
+// en cero. Así cada escenario parte del mismo estado, también con -count=N.
 func reiniciarDatos(t *testing.T) {
 	t.Helper()
 	ctx, cancelar := context.WithTimeout(context.Background(), 10*time.Second)
@@ -361,6 +361,8 @@ func reiniciarDatos(t *testing.T) {
 
 	const sql = `
 		TRUNCATE productos CASCADE;
+		DELETE FROM departamentos WHERE id NOT IN ('` + deptoBEB + `', '` + deptoHOG + `');
+		DELETE FROM categorias WHERE id NOT IN ('` + catCafeteria + `', '` + catCocina + `');
 		UPDATE departamentos SET ultimo_secuencial = 0;`
 	if _, err := conn.Exec(ctx, sql); err != nil {
 		t.Fatalf("no se pudo reiniciar datos: %v", err)

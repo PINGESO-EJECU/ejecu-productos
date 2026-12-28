@@ -71,3 +71,32 @@
 - segundo DELETE → 204
 - GET después del DELETE → 404
 - el producto sigue activo → 200 · sin imagen: true
+
+## 8. Departamentos
+
+- crear LIM con espacios alrededor del nombre → 201 · LIM · "Limpieza"
+- código repetido → 422 en body.codigo
+- código en minúsculas → 422 en body.codigo
+- nombre con solo espacios → 422 en body.nombre
+- cambiar el código → 422 en body.codigo
+- primer producto → 201 · LIM-000001
+- renombrar → 200 · LIM · "Aseo"
+- borrar con un producto activo → 422
+- dar de baja el producto → 204
+- borrar con el producto dado de baja → 422
+- borrar uno sin productos → 204
+- GET después de borrarlo → 404
+- borrarlo otra vez → 404
+
+## 9. Categorías
+
+- crear → 201 · "Labiales"
+- repetida en mayúsculas → 422 en body.nombre
+- repetida con tilde en mayúsculas → 422 en body.nombre
+- nombre con solo espacios → 422 en body.nombre
+- renombrar a una que ya existe → 422 en body.nombre
+- 10 altas simultáneas del mismo nombre → 201 × 1, 422 × 9
+- cambiar solo sus mayúsculas → 200 · "LABIALES"
+- borrar una con productos → 422
+- borrar una sin productos → 204
+- borrarla otra vez → 404
