@@ -127,8 +127,12 @@ func catalogoCategorias(t *testing.T, r *reporte) {
 		conteo[estado]++
 	}
 	r.linea("- %d altas simultáneas del mismo nombre → %s", categoriasSimultaneas, contarEstados(conteo))
-	if conteo[http.StatusCreated] != 1 {
-		t.Errorf("debía crearse una sola categoría y se crearon %d", conteo[http.StatusCreated])
+	if conteo[http.StatusCreated] != 1 || conteo[http.StatusUnprocessableEntity] != categoriasSimultaneas-1 {
+		t.Errorf(
+			"debía crearse una sola categoría y rechazarse %d con 422; obtenido: %s",
+			categoriasSimultaneas-1,
+			contarEstados(conteo),
+		)
 	}
 
 	// Corregir las mayúsculas de la propia categoría no choca consigo misma.
