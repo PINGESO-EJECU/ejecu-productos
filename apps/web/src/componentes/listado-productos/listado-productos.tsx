@@ -9,6 +9,8 @@ export type ListadoProductosProps = {
   urlBase: string
   permisos: string[]
   alSeleccionar?: (producto: Producto) => void
+  // Al cambiar, vuelve a pedir los productos y conserva filtros, búsqueda y página.
+  version?: number
 }
 
 const pesos = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP" })
@@ -22,8 +24,9 @@ export function ListadoProductos({
   urlBase,
   permisos,
   alSeleccionar,
+  version,
 }: ListadoProductosProps) {
-  const listado = useListadoProductos(urlBase, permisos)
+  const listado = useListadoProductos(urlBase, permisos, version)
   const { fase, filas, filtros, filtrosNoDisponibles, pagina, totalPaginas } = listado
 
   // Solo los botones de página llevan al inicio de los resultados. Buscar o

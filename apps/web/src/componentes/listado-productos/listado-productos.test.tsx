@@ -273,6 +273,46 @@ describe("búsqueda y paginación", () => {
   })
 })
 
+describe("version", () => {
+  it("al cambiar pide de nuevo los productos y conserva filtros, búsqueda y página", async () => {
+    let nombre = "Té"
+    const pedidos: string[] = []
+    servidor.use(
+      http.get(`${urlBase}/api/productos`, ({ request }) => {
+        pedidos.push(new URL(request.url).search)
+        return responder(
+          Array.from({ length: 45 }, (_, i) =>
+            producto({ id: `p-${i}`, nombre: `${nombre} ${i}` }),
+          ),
+        )
+      }),
+    )
+    const vista = (version: number) => (
+      <ListadoProductos urlBase={urlBase} permisos={[]} version={version} />
+    )
+    const { rerender } = render(vista(1))
+    await screen.findByText("Página 1 de 3")
+    elegir("Venta", "si")
+    await screen.findByText("Página 1 de 3")
+    buscar("té")
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
+    llevarVista.mockClear()
+    expect(pedidos).toEqual(["", "?permite_venta=true"])
+
+    nombre = "Té nuevo"
+    rerender(vista(2))
+    expect(await screen.findByText("Té nuevo 20")).toBeDefined()
+    expect(pedidos).toEqual(["", "?permite_venta=true", "?permite_venta=true"])
+    expect(screen.getByText("Página 2 de 3")).toBeDefined()
+    expect(screen.getByLabelText<HTMLSelectElement>("Venta").value).toBe("si")
+    expect(screen.getByLabelText<HTMLInputElement>("Buscar por nombre o SKU").value).toBe(
+      "té",
+    )
+    // Refrescar no mueve la vista ni el foco.
+    expect(llevarVista).not.toHaveBeenCalled()
+  })
+})
+
 describe("vista y foco al cambiar de página", () => {
   const muchos = Array.from({ length: 45 }, (_, i) =>
     producto({ id: `p-${i}`, nombre: `Té ${i}` }),

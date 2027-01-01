@@ -18,8 +18,9 @@ export type FilaProducto = {
   costo: number | undefined
 }
 
-// Ejecuta una consulta y la repite cuando cambia `pedir` o se reintenta.
-function useConsulta<T>(pedir: (signal: AbortSignal) => Promise<T[]>) {
+// Ejecuta una consulta y la repite cuando cambia `pedir`, se reintenta o llega
+// otra `version`.
+function useConsulta<T>(pedir: (signal: AbortSignal) => Promise<T[]>, version = 0) {
   const [consulta, setConsulta] = useState<Consulta<T>>({ fase: "cargando" })
   const [intento, setIntento] = useState(0)
 
@@ -41,7 +42,7 @@ function useConsulta<T>(pedir: (signal: AbortSignal) => Promise<T[]>) {
       vigente = false
       control.abort()
     }
-  }, [pedir, intento])
+  }, [pedir, intento, version])
 
   const reintentar = useCallback(() => setIntento((n) => n + 1), [])
   return { consulta, reintentar }
@@ -60,7 +61,11 @@ function opcionesDe(catalogo: Catalogo) {
   return catalogo.fase === "listo" ? catalogo.datos : []
 }
 
-export function useListadoProductos(urlBase: string, permisos: string[]) {
+export function useListadoProductos(
+  urlBase: string,
+  permisos: string[],
+  version?: number,
+) {
   const api = useMemo(() => crearApiListado(urlBase), [urlBase])
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [busqueda, setBusqueda] = useState("")
@@ -70,7 +75,7 @@ export function useListadoProductos(urlBase: string, permisos: string[]) {
     (signal: AbortSignal) => api.listarProductos(filtros, signal),
     [api, filtros],
   )
-  const productos = useConsulta(pedirProductos)
+  const productos = useConsulta(pedirProductos, version)
   const departamentos = useConsulta(api.listarDepartamentos)
   const categorias = useConsulta(api.listarCategorias)
 
