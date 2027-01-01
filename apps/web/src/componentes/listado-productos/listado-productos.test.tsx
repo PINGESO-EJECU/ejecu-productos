@@ -96,8 +96,15 @@ const servidor = setupServer(
 const servirProductos = (productos: Producto[]) =>
   servidor.use(http.get(`${urlBase}/api/productos`, () => responder(productos)))
 
-beforeAll(() => servidor.listen({ onUnhandledRequest: "error" }))
+// jsdom no implementa scrollIntoView.
+const llevarVista = vi.fn()
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = llevarVista
+  servidor.listen({ onUnhandledRequest: "error" })
+})
 beforeEach(() => {
+  llevarVista.mockClear()
   consultas = []
 })
 afterEach(() => {
@@ -263,6 +270,59 @@ describe("búsqueda y paginación", () => {
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
     elegir("Venta", "si")
     expect(await screen.findByText("Página 1 de 3")).toBeDefined()
+  })
+})
+
+describe("vista y foco al cambiar de página", () => {
+  const muchos = Array.from({ length: 45 }, (_, i) =>
+    producto({ id: `p-${i}`, nombre: `Té ${i}` }),
+  )
+  const clic = (name: string) => {
+    const boton = screen.getByRole("button", { name })
+    boton.focus()
+    fireEvent.click(boton)
+  }
+
+  it.each([
+    ["Siguiente", ["Siguiente"], 2],
+    ["Anterior", ["Siguiente", "Siguiente", "Anterior"], 2],
+  ])("%s los lleva al inicio de los resultados", async (_nombre, clics, pagina) => {
+    servirProductos(muchos)
+    montar()
+    await screen.findByText("Página 1 de 3")
+    clics.forEach(clic)
+
+    const lista = screen.getByRole("list", { name: `Resultados, página ${pagina} de 3` })
+    expect(document.activeElement).toBe(lista)
+    expect(llevarVista).toHaveBeenCalledTimes(clics.length)
+    expect(llevarVista.mock.contexts.at(-1)).toBe(lista)
+  })
+
+  it("no los mueve en la primera carga, al buscar ni al filtrar", async () => {
+    servirProductos(muchos)
+    montar()
+    await screen.findByText("Página 1 de 3")
+    expect(document.activeElement).toBe(document.body)
+    expect(llevarVista).not.toHaveBeenCalled()
+
+    // Desde la página 2, buscar y filtrar vuelven a la 1 sin mover el foco.
+    clic("Siguiente")
+    llevarVista.mockClear()
+    const campo = screen.getByLabelText("Buscar por nombre o SKU")
+    campo.focus()
+    buscar("té")
+    expect(screen.getByText("Página 1 de 3")).toBeDefined()
+    expect(document.activeElement).toBe(campo)
+    expect(llevarVista).not.toHaveBeenCalled()
+
+    clic("Siguiente")
+    llevarVista.mockClear()
+    const venta = screen.getByLabelText("Venta")
+    venta.focus()
+    elegir("Venta", "si")
+    expect(await screen.findByText("Página 1 de 3")).toBeDefined()
+    expect(document.activeElement).toBe(venta)
+    expect(llevarVista).not.toHaveBeenCalled()
   })
 })
 

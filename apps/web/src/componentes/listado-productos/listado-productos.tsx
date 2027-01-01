@@ -1,5 +1,5 @@
 // Vista del listado de productos. El estado y las reglas están en el hook.
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { Producto } from "../../api/tipos.ts"
 import type { Filtros } from "./listado-productos.api.ts"
 import { useListadoProductos, type FilaProducto } from "./use-listado-productos.ts"
@@ -25,6 +25,22 @@ export function ListadoProductos({
 }: ListadoProductosProps) {
   const listado = useListadoProductos(urlBase, permisos)
   const { fase, filas, filtros, filtrosNoDisponibles, pagina, totalPaginas } = listado
+
+  // Solo los botones de página llevan al inicio de los resultados. Buscar o
+  // filtrar también vuelve a la página 1, pero ahí el foco no se mueve.
+  const resultados = useRef<HTMLUListElement>(null)
+  const irAlInicio = useRef(false)
+  useEffect(() => {
+    if (!irAlInicio.current) return
+    irAlInicio.current = false
+    resultados.current?.focus({ preventScroll: true })
+    resultados.current?.scrollIntoView({ block: "start" })
+  }, [pagina])
+
+  function cambiarPagina(nueva: number) {
+    irAlInicio.current = true
+    listado.irAPagina(nueva)
+  }
 
   return (
     <section aria-label="Listado de productos" className="text-gray-900">
@@ -92,7 +108,12 @@ export function ListadoProductos({
         {fase === "listo" && textoTotal(listado.total, listado.hayFiltros)}
       </p>
 
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul
+        ref={resultados}
+        tabIndex={-1}
+        aria-label={`Resultados, página ${pagina} de ${totalPaginas}`}
+        className={`grid scroll-mt-4 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${estiloFoco}`}
+      >
         {filas.map((fila) => (
           <Tarjeta key={fila.producto.id} fila={fila} alSeleccionar={alSeleccionar} />
         ))}
@@ -107,7 +128,7 @@ export function ListadoProductos({
             type="button"
             className={estiloBoton}
             disabled={pagina === 1}
-            onClick={() => listado.irAPagina(pagina - 1)}
+            onClick={() => cambiarPagina(pagina - 1)}
           >
             Anterior
           </button>
@@ -118,7 +139,7 @@ export function ListadoProductos({
             type="button"
             className={estiloBoton}
             disabled={pagina === totalPaginas}
-            onClick={() => listado.irAPagina(pagina + 1)}
+            onClick={() => cambiarPagina(pagina + 1)}
           >
             Siguiente
           </button>
