@@ -284,7 +284,7 @@ la protección (01-01-2027); se revirtieron todos los cambios:
 | Cambio a propósito | Prueba que falla |
 |---|---|
 | Mostrar siempre el costo | «lo oculta sin ese permiso» |
-| Quitar la vigencia y la cancelación | «ignora una respuesta atrasada» e «ignora un error atrasado» |
+| Quitar la vigencia y la cancelación | «ignora una respuesta atrasada», «ignora un error atrasado» y «una petición cancelada no muestra error ni Reintentar» |
 | Quitar solo la vigencia | «una petición cancelada no muestra error ni Reintentar» |
 | Quitar solo la cancelación | «una petición cancelada no muestra error ni Reintentar» |
 
