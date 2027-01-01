@@ -32,3 +32,8 @@ catalog:
   oxlint: 1.75.0
   prettier: 3.9.6
   prettier-plugin-tailwindcss: 0.8.1
+
+# Dependencias indirectas fijadas por seguridad.
+overrides:
+  # GHSA-2xrw-5p2q-h55j (alta): llega por openapi-typescript.
+  js-yaml: 4.3.3
