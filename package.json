@@ -12,6 +12,7 @@
     "test:e2e:api": "cd apps/api && rm -rf tmp/cover-e2e && mkdir -p tmp/cover-e2e && E2E_COVERDIR=\"$PWD/tmp/cover-e2e\" go test -tags e2e -count=1 ./e2e && go tool covdata textfmt -i tmp/cover-e2e -o ../../coverage-e2e.out",
     "test:web": "pnpm --filter web test",
     "web:dev": "pnpm --filter web dev",
+    "web:dev:real": "pnpm --filter web dev:real",
     "web:build": "pnpm --filter web build",
     "web:tipos": "pnpm --filter web tipos",
     "typecheck": "pnpm --filter web typecheck",

@@ -30,6 +30,8 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Código de departamento o nombre de categoría duplicado | `UNIQUE` en PostgreSQL + store; en categorías, índice único sobre `lower(nombre)` | `422` con detalle en `body.codigo` o `body.nombre` | `POST` repetido; `PATCH` de categoría a un nombre existente; altas simultáneas (sección 14) |
 | `DELETE` de departamento o categoría en uso | FK `RESTRICT` + store | `422` | Eliminar `BEB` o una categoría con productos |
 | `GET`/`PATCH`/`DELETE` de catálogo inexistente | Store (`pgx.ErrNoRows` / 0 filas) | `404` | Usar un UUID válido inexistente |
+| Costo visible para un usuario sin permiso (front) | Hook de `listado-productos` (`productos:administrar`) | La tarjeta no muestra el costo; la API sí lo entrega | `listado-productos.test.tsx`, sección 15 |
+| Respuesta atrasada de un filtro anterior (front) | Hook de `listado-productos` (consulta vigente + cancelación) | Se ignora; no cambia la lista ni muestra error | `listado-productos.test.tsx`, sección 15 |
 
 ## 1. Secuencial de SKU duplicado (concurrente)
 
@@ -259,6 +261,32 @@ deja entrar una sola. La violación `23505` se traduce a `422` en `body.nombre`.
 
 **Cómo se verifica en e2e.** 10 `POST` simultáneos del mismo nombre, la mitad en
 mayúsculas: un `201` y nueve `422` (sección 9 del golden).
+
+## 15. Listado de productos en el front
+
+**Qué puede pasar.**
+- Un usuario sin `productos:administrar` ve el costo en pantalla.
+- Los filtros cambian rápido, la respuesta del primero llega al final y la
+  pantalla muestra productos que no corresponden al filtro elegido.
+- La petición que se cancela al cambiar de filtro se muestra como un error.
+
+**Cómo se previene.** En `use-listado-productos.ts`:
+- El costo solo llega a la vista si `permisos` incluye `productos:administrar`.
+- Cada consulta deja de estar vigente cuando cambia el filtro: se cancela, y
+  tanto su respuesta como su error se ignoran.
+
+**Límite conocido.** Ocultar el costo es solo visual: `GET /api/productos` es
+público y devuelve `costo_unitario`.
+
+**Cómo se verifica.** `listado-productos.test.tsx`, con MSW. Verificado rompiendo
+la protección (01-01-2027); se revirtieron todos los cambios:
+
+| Cambio a propósito | Prueba que falla |
+|---|---|
+| Mostrar siempre el costo | «lo oculta sin ese permiso» |
+| Quitar la vigencia y la cancelación | «ignora una respuesta atrasada», «ignora un error atrasado» y «una petición cancelada no muestra error ni Reintentar» |
+| Quitar solo la vigencia | «una petición cancelada no muestra error ni Reintentar» |
+| Quitar solo la cancelación | «una petición cancelada no muestra error ni Reintentar» |
 
 ## Esquema actual
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { setupServer } from "msw/node"
 import { handlers } from "./handlers.ts"
-import { departamentos } from "./datos.ts"
+import { departamentos, listaCategorias } from "./datos.ts"
 
 // Los handlers se prueban contra el mismo contrato v1 que consume el front:
 // SKU autogenerado por departamento, 422 si el departamento no existe, 404 si el
@@ -37,6 +37,20 @@ describe("mocks del contrato v1", () => {
 
     const codigos = cuerpo.departamentos.map((d) => d.codigo)
     expect(codigos).toEqual([...codigos].sort())
+  })
+
+  it("lista las categorías ordenadas por nombre", async () => {
+    const respuesta = await fetch(`${base}/categorias`)
+    expect(respuesta.status).toBe(200)
+
+    const cuerpo = (await respuesta.json()) as {
+      categorias: { nombre: string }[]
+      total: number
+    }
+    expect(cuerpo.total).toBe(listaCategorias.length)
+
+    const nombres = cuerpo.categorias.map((c) => c.nombre)
+    expect(nombres).toEqual([...nombres].sort())
   })
 
   it("filtra los productos por departamento", async () => {

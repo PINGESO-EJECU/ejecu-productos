@@ -1,4 +1,5 @@
-// Handlers MSW que imitan el contrato v1 de /api/productos y /api/departamentos.
+// Handlers MSW que imitan el contrato v1 de /api/productos, /api/departamentos y
+// /api/categorias.
 // Reproducen las reglas que el front tiene que manejar: SKU autogenerado por
 // departamento, 422 si el departamento no existe, 404 si el producto no está,
 // y baja lógica en el DELETE.
@@ -6,12 +7,13 @@ import { http, HttpResponse } from "msw"
 import type {
   ActualizarProducto,
   CrearProducto,
+  ListaCategorias,
   ListaDepartamentos,
   ListaProductos,
   Problema,
   Producto,
 } from "../api/tipos.ts"
-import { departamentos, productosIniciales } from "./datos.ts"
+import { departamentos, listaCategorias, productosIniciales } from "./datos.ts"
 
 // Copia de trabajo: los cambios viven en memoria y se pierden al recargar la página.
 const productos: Producto[] = structuredClone(productosIniciales)
@@ -41,6 +43,14 @@ export const handlers = [
     const cuerpo: ListaDepartamentos = {
       departamentos: [...departamentos].sort((a, b) => a.codigo.localeCompare(b.codigo)),
       total: departamentos.length,
+    }
+    return HttpResponse.json(cuerpo)
+  }),
+
+  http.get("*/api/categorias", () => {
+    const cuerpo: ListaCategorias = {
+      categorias: [...listaCategorias].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+      total: listaCategorias.length,
     }
     return HttpResponse.json(cuerpo)
   }),
