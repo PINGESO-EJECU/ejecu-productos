@@ -98,6 +98,32 @@ describe("mocks del contrato v1", () => {
     })
 
     expect(respuesta.status).toBe(422)
+    const problema = (await respuesta.json()) as { errors: { location: string }[] }
+    expect(problema.errors.map((e) => e.location)).toEqual(["body.precio_venta"])
+  })
+
+  describe("categoría que no existe", () => {
+    const categoria_ids = [listaCategorias[0]!.id, "00000000-0000-4000-8000-000000000000"]
+    const headers = { "Content-Type": "application/json" }
+    async function esperarPosicion(respuesta: Response) {
+      expect(respuesta.status).toBe(422)
+      const problema = (await respuesta.json()) as { errors: { location: string }[] }
+      expect(problema.errors.map((e) => e.location)).toEqual(["body.categoria_ids[1]"])
+    }
+
+    it("al crear, el 422 indica su posición", async () => {
+      const producto = JSON.parse(cuerpoCreacion(departamentos[0]!.id, "X")) as object
+      const body = JSON.stringify({ ...producto, categoria_ids })
+      await esperarPosicion(
+        await fetch(`${base}/productos`, { method: "POST", headers, body }),
+      )
+    })
+
+    it("al editar, el 422 indica su posición", async () => {
+      const ruta = `${base}/productos/9a7b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c01`
+      const body = JSON.stringify({ categoria_ids })
+      await esperarPosicion(await fetch(ruta, { method: "PATCH", headers, body }))
+    })
   })
 
   it("crea un producto con SKU autogenerado a partir del departamento", async () => {

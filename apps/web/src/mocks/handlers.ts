@@ -1,8 +1,8 @@
 // Handlers MSW que imitan el contrato v1 de /api/productos, /api/departamentos y
 // /api/categorias.
 // Reproducen las reglas que el front tiene que manejar: SKU autogenerado por
-// departamento, 422 si el departamento no existe, 404 si el producto no está,
-// y baja lógica en el DELETE.
+// departamento, 422 con el campo que falla, 404 si el producto no está, y baja
+// lógica en el DELETE.
 import { http, HttpResponse } from "msw"
 import type {
   ActualizarProducto,
@@ -19,12 +19,55 @@ import { departamentos, listaCategorias, productosIniciales } from "./datos.ts"
 const productos: Producto[] = structuredClone(productosIniciales)
 
 // Errores con forma RFC 9457 (application/problem+json), como responde Huma.
-function problema(status: number, title: string, detail: string) {
-  const cuerpo: Problema = { type: "about:blank", status, title, detail }
+// `errors` dice a qué campo corresponde cada detalle.
+function problema(
+  status: number,
+  title: string,
+  detail: string,
+  errors?: Problema["errors"],
+) {
+  const cuerpo: Problema = { type: "about:blank", status, title, detail, errors }
   return HttpResponse.json(cuerpo, {
     status,
     headers: { "Content-Type": "application/problem+json" },
   })
+}
+
+// Mismos 422 que la API, con el campo en `location`.
+function problemaPrecio() {
+  return problema(
+    422,
+    "Unprocessable Entity",
+    "Un producto a la venta necesita precio de venta.",
+    [
+      {
+        location: "body.precio_venta",
+        message: "Falta un precio de venta mayor que cero.",
+      },
+    ],
+  )
+}
+
+// undefined si todas las categorías existen.
+function problemaCategorias(ids: string[]) {
+  const errores = ids.flatMap((id, i) =>
+    listaCategorias.some((c) => c.id === id)
+      ? []
+      : [
+          {
+            location: `body.categoria_ids[${i}]`,
+            message: "La categoría no existe.",
+            value: id,
+          },
+        ],
+  )
+  if (errores.length === 0) return undefined
+  return problema(
+    422,
+    "Unprocessable Entity",
+    "Una o más categorías indicadas no existen.",
+    errores,
+  )
 }
 
 // Siguiente SKU del departamento: <CODIGO>-<6 dígitos>.
@@ -76,18 +119,16 @@ export const handlers = [
     const datos = (await request.json()) as CrearProducto
     const departamento = departamentos.find((d) => d.id === datos.departamento_id)
     if (!departamento) {
-      return problema(422, "Unprocessable Entity", "El departamento no existe.")
+      return problema(422, "Unprocessable Entity", "El departamento indicado no existe.")
     }
     if (
       datos.permite_venta &&
       (datos.precio_venta === undefined || datos.precio_venta <= 0)
     ) {
-      return problema(
-        422,
-        "Unprocessable Entity",
-        "Un producto a la venta necesita precio de venta.",
-      )
+      return problemaPrecio()
     }
+    const sinCategoria = problemaCategorias(datos.categoria_ids)
+    if (sinCategoria) return sinCategoria
     const ahora = new Date().toISOString()
     const nuevo: Producto = {
       id: crypto.randomUUID(),
@@ -137,12 +178,10 @@ export const handlers = [
       actualizado.permite_venta &&
       (actualizado.precio_venta == null || actualizado.precio_venta <= 0)
     ) {
-      return problema(
-        422,
-        "Unprocessable Entity",
-        "Un producto a la venta necesita precio de venta.",
-      )
+      return problemaPrecio()
     }
+    const sinCategoria = problemaCategorias(actualizado.categoria_ids)
+    if (sinCategoria) return sinCategoria
     productos[i] = actualizado
     return HttpResponse.json(actualizado)
   }),
