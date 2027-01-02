@@ -30,6 +30,11 @@ Refleja el estado del Hito 2 en `main`: PostgreSQL con `goose`, lógica real en
 | Código de departamento o nombre de categoría duplicado | `UNIQUE` en PostgreSQL + store; en categorías, índice único sobre `lower(nombre)` | `422` con detalle en `body.codigo` o `body.nombre` | `POST` repetido; `PATCH` de categoría a un nombre existente; altas simultáneas (sección 14) |
 | `DELETE` de departamento o categoría en uso | FK `RESTRICT` + store | `422` | Eliminar `BEB` o una categoría con productos |
 | `GET`/`PATCH`/`DELETE` de catálogo inexistente | Store (`pgx.ErrNoRows` / 0 filas) | `404` | Usar un UUID válido inexistente |
+| Costo visible para un usuario sin permiso (front) | Hook de `listado-productos` (`productos:administrar`) | La tarjeta no muestra el costo; la API sí lo entrega | `listado-productos.test.tsx`, sección 15 |
+| Respuesta atrasada de un filtro anterior (front) | Hook de `listado-productos` (consulta vigente + cancelación) | Se ignora; no cambia la lista ni muestra error | `listado-productos.test.tsx`, sección 15 |
+| Alta o edición enviada dos veces por doble clic (front) | Hook de `formulario-producto` (bloqueo inmediato) | Una sola petición | `formulario-producto.test.tsx`, sección 16 |
+| Formulario visible sin permiso (front) | Vista de `formulario-producto` (`productos:administrar`) | Un aviso en vez del formulario; la API responde `403` igual | `formulario-producto.test.tsx`, sección 16 |
+| La API no responde al guardar (front) | Cliente de `formulario-producto` (límite de 15 segundos) | Se corta, se avisa y se conserva lo escrito | `formulario-producto.test.tsx`, sección 16 |
 
 ## 1. Secuencial de SKU duplicado (concurrente)
 
@@ -259,6 +264,68 @@ deja entrar una sola. La violación `23505` se traduce a `422` en `body.nombre`.
 
 **Cómo se verifica en e2e.** 10 `POST` simultáneos del mismo nombre, la mitad en
 mayúsculas: un `201` y nueve `422` (sección 9 del golden).
+
+## 15. Listado de productos en el front
+
+**Qué puede pasar.**
+- Un usuario sin `productos:administrar` ve el costo en pantalla.
+- Los filtros cambian rápido, la respuesta del primero llega al final y la
+  pantalla muestra productos que no corresponden al filtro elegido.
+- La petición que se cancela al cambiar de filtro se muestra como un error.
+
+**Cómo se previene.** En `use-listado-productos.ts`:
+- El costo solo llega a la vista si `permisos` incluye `productos:administrar`.
+- Cada consulta deja de estar vigente cuando cambia el filtro: se cancela, y
+  tanto su respuesta como su error se ignoran.
+
+**Límite conocido.** Ocultar el costo es solo visual: `GET /api/productos` es
+público y devuelve `costo_unitario`.
+
+**Cómo se verifica.** `listado-productos.test.tsx`, con MSW. Verificado rompiendo
+la protección (01-01-2027); se revirtieron todos los cambios:
+
+| Cambio a propósito | Prueba que falla |
+|---|---|
+| Mostrar siempre el costo | «lo oculta sin ese permiso» |
+| Quitar la vigencia y la cancelación | «ignora una respuesta atrasada», «ignora un error atrasado» y «una petición cancelada no muestra error ni Reintentar» |
+| Quitar solo la vigencia | «una petición cancelada no muestra error ni Reintentar» |
+| Quitar solo la cancelación | «una petición cancelada no muestra error ni Reintentar» |
+
+## 16. Formulario de producto en el front
+
+**Qué puede pasar.**
+- Un doble clic en Guardar crea dos productos, cada uno con su SKU.
+- Un usuario sin `productos:administrar` ve el formulario.
+- La API no responde y la pantalla queda bloqueada en «Guardando…».
+- Cambia el producto recibido y se guardan datos del anterior en el nuevo.
+- Otra persona cambió el producto, y al guardar de nuevo se pisa su cambio.
+
+**Cómo se previene.** En `componentes/formulario-producto/`:
+- El bloqueo de envío es una `ref`, que cambia al instante. Un estado de React
+  espera al próximo dibujo y deja pasar el segundo clic.
+- Sin el permiso, el formulario no se monta ni se piden los catálogos.
+- Toda petición se corta a los 15 segundos y se trata como falla de red.
+- Cada producto monta su propio formulario (`key` con su `id`).
+- Solo se envía lo que cambió. Después de guardar, se compara con lo que devolvió
+  la API.
+
+**Límites conocidos.**
+- Si la respuesta de un alta se pierde, el producto pudo quedar creado. El aviso
+  pide revisar el listado, pero el contrato no permite detectar un alta repetida.
+- Si dos personas cambian el mismo campo, gana la última que guarda.
+- La revisión de permiso es solo visual: la protección real es la de la sección 13.
+
+**Cómo se verifica.** `formulario-producto.test.tsx`, con MSW. Verificado rompiendo
+la protección (01-01-2027); se revirtieron todos los cambios:
+
+| Cambio a propósito | Prueba que falla |
+|---|---|
+| Quitar el bloqueo de envío | «un doble clic envía una sola vez» y «mientras guarda ignora otro envío y no deja cancelar» |
+| Bloquear con un estado en vez de la `ref` | «un doble clic envía una sola vez» |
+| Quitar la revisión de permiso | «sin productos:administrar muestra un aviso y no llama a la API» |
+| Quitar el límite de tiempo | «corta a los 15 segundos sin respuesta y lo trata como falla de red» |
+| Quitar la `key` por producto | «carga el nuevo sin mezclar datos ni errores del anterior» y «al pasar de editar a crear queda vacío» |
+| Comparar con el producto original tras guardar | «después de guardar compara con lo que devolvió la API» |
 
 ## Esquema actual
 

@@ -1,7 +1,7 @@
 // Datos simulados para la app de desarrollo. Son de PyD Bazar para que la demo
 // se entienda, pero el formato es el genérico del contrato v1:
 // SKU = <código del departamento>-<6 dígitos>.
-import type { Departamento, Producto } from "../api/tipos.ts"
+import type { Categoria, Departamento, Producto } from "../api/tipos.ts"
 
 export const departamentos: Departamento[] = [
   { id: "0d1f6a52-6b7e-4f3a-9a51-3c2f1e0a7b01", codigo: "JDM", nombre: "Juegos de mesa" },
@@ -15,6 +15,14 @@ export const categorias = {
   figuras: "5b0c7e1a-1f2d-4c3b-8a9e-6d7f8a9b0c03",
   manga: "5b0c7e1a-1f2d-4c3b-8a9e-6d7f8a9b0c04",
 } as const
+
+// Lo que responde GET /api/categorias: los mismos ids, con su nombre visible.
+export const listaCategorias: Categoria[] = [
+  { id: categorias.estrategia, nombre: "Estrategia" },
+  { id: categorias.familiar, nombre: "Familiar" },
+  { id: categorias.figuras, nombre: "Figuras" },
+  { id: categorias.manga, nombre: "Manga" },
+]
 
 const ahora = "2026-11-19T12:00:00Z"
 

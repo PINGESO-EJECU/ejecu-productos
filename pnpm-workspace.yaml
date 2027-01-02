@@ -16,6 +16,8 @@ catalog:
   # Contrato: tipos generados y cliente tipado
   openapi-typescript: 7.13.0
   openapi-fetch: 0.15.2
+  # Formularios (versión del DAS)
+  react-hook-form: 7.83.0
   # Mocks de la app de desarrollo
   msw: 2.15.0
   # Pruebas del front (vitest 4.1.10 es la versión del DAS)
@@ -32,3 +34,8 @@ catalog:
   oxlint: 1.75.0
   prettier: 3.9.6
   prettier-plugin-tailwindcss: 0.8.1
+
+# Dependencias indirectas fijadas por seguridad.
+overrides:
+  # GHSA-2xrw-5p2q-h55j (alta): llega por openapi-typescript.
+  js-yaml: 4.3.3
